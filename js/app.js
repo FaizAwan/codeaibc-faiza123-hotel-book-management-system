@@ -209,6 +209,7 @@
       const isCurrent = n.key === current || (current === "room" && n.key === "rooms") || (current === "book" && n.key === "rooms");
       return `<li><a href="${n.href}"${isCurrent ? ' aria-current="page"' : ""}>${n.label}</a></li>`;
     }).join("");
+    const loginCurrent = current === "dashboard" ? ' aria-current="page"' : "";
     host.innerHTML = `
       <header class="site-header">
         <div class="container nav">
@@ -219,6 +220,7 @@
           <nav aria-label="Primary">
             <ul class="nav__links" id="primary-nav">
               ${links}
+              <li class="nav__login"><a class="btn btn--outline btn--sm" href="dashboard.html"${loginCurrent}>Login</a></li>
               <li class="nav__cta"><a class="btn btn--primary btn--sm" href="rooms.html">Book Now</a></li>
             </ul>
           </nav>
@@ -1067,6 +1069,100 @@
     renderAll();
   }
 
+  /* ---------- Page: Booking dashboard (private) ---------- */
+  /* Reached from the header Login button. Reads the same localStorage
+     bookings as the rest of the site. No authentication is faked here. */
+  function initDashboard() {
+    const data = Store.load();
+    const bookings = data.bookings;
+
+    const totalEl = document.getElementById("dash-total");
+    const tbody = document.getElementById("dash-body");
+    const cardsHost = document.getElementById("dash-cards");
+    const emptyBox = document.getElementById("dash-empty");
+    const listWrap = document.getElementById("dash-list");
+    const search = document.getElementById("dash-search");
+    const roomSel = document.getElementById("dash-room");
+    const countEl = document.getElementById("dash-count");
+
+    // Room lookup so each booking shows a readable name
+    const roomName = (id) => {
+      const r = data.rooms.find((x) => x.id === id);
+      return r ? r.name : (id || "—");
+    };
+
+    // Safe date helpers: return null for invalid input instead of throwing
+    const validISO = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parseISO(s));
+    const dateCell = (s) => validISO(s)
+      ? `<time datetime="${escapeHTML(s)}">${formatDate(s)}</time>`
+      : "—";
+    const nightsOf = (b) => (validISO(b.checkIn) && validISO(b.checkOut))
+      ? Math.max(0, nightsBetween(b.checkIn, b.checkOut))
+      : "—";
+
+    // Populate the room filter from actual rooms in data
+    roomSel.innerHTML = `<option value="All">All rooms</option>` +
+      data.rooms.map((r) => `<option value="${escapeHTML(r.id)}">${escapeHTML(r.name)}</option>`).join("");
+
+    totalEl.textContent = bookings.length;
+
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const rf = roomSel.value;
+
+      // Sort by check-in ascending; invalid dates sink to the bottom
+      let list = [...bookings].sort((a, b) => {
+        const av = validISO(a.checkIn) ? a.checkIn : "9999-12-31";
+        const bv = validISO(b.checkIn) ? b.checkIn : "9999-12-31";
+        return av < bv ? -1 : av > bv ? 1 : 0;
+      });
+      if (rf !== "All") list = list.filter((b) => b.roomId === rf);
+      if (q) list = list.filter((b) => ((b.id || "") + " " + roomName(b.roomId)).toLowerCase().includes(q));
+
+      countEl.textContent = `Showing ${list.length} of ${bookings.length} booking${bookings.length === 1 ? "" : "s"}`;
+
+      if (!bookings.length) {
+        listWrap.hidden = true;
+        emptyBox.hidden = false;
+        return;
+      }
+      emptyBox.hidden = true;
+      listWrap.hidden = false;
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No bookings match this filter.</td></tr>`;
+        cardsHost.innerHTML = `<p class="muted" style="text-align:center;padding:var(--space-4)">No bookings match this filter.</p>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((b) => `
+        <tr>
+          <th scope="row"><strong>${escapeHTML(b.id || "—")}</strong></th>
+          <td>${escapeHTML(roomName(b.roomId))}</td>
+          <td>${dateCell(b.checkIn)}</td>
+          <td>${dateCell(b.checkOut)}</td>
+          <td>${nightsOf(b)}</td>
+        </tr>`).join("");
+
+      cardsHost.innerHTML = list.map((b) => `
+        <article class="dash-card">
+          <header class="dash-card__head">
+            <strong>${escapeHTML(b.id || "—")}</strong>
+            <span class="muted">${nightsOf(b)} night(s)</span>
+          </header>
+          <dl class="dash-card__grid">
+            <div><dt>Room</dt><dd>${escapeHTML(roomName(b.roomId))}</dd></div>
+            <div><dt>Check-in</dt><dd>${dateCell(b.checkIn)}</dd></div>
+            <div><dt>Check-out</dt><dd>${dateCell(b.checkOut)}</dd></div>
+          </dl>
+        </article>`).join("");
+    }
+
+    search.addEventListener("input", render);
+    roomSel.addEventListener("change", render);
+    render();
+  }
+
   /* ---------- Confirm dialog (reuses modal) ---------- */
   function confirmDialog({ title, message, confirmText, danger }) {
     return new Promise((resolve) => {
@@ -1144,6 +1240,7 @@
         case "confirmation": initConfirmation(); break;
         case "contact": initContact(); break;
         case "admin": initAdmin(); break;
+        case "dashboard": initDashboard(); break;
       }
     } catch (err) {
       console.error("Page init failed:", err);
