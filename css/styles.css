@@ -23,6 +23,8 @@
   --color-danger-bg: #fbe7e8;
   --color-info: #1d4f91;
   --color-info-bg: #e5eefb;
+  --color-whatsapp: #1f8f4e;
+  --color-whatsapp-dark: #17703c;
 
   /* Typography */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
@@ -128,6 +130,8 @@ p { margin: 0 0 var(--space-4); }
 .btn--ghost:hover:not(:disabled) { background: var(--color-gold-100); }
 .btn--danger { background: var(--color-danger); color: #fff; }
 .btn--danger:hover:not(:disabled) { background: #7d1d21; color: #fff; }
+.btn--whatsapp { background: var(--color-whatsapp); color: #fff; box-shadow: var(--shadow-sm); }
+.btn--whatsapp:hover:not(:disabled) { background: var(--color-whatsapp-dark); color: #fff; }
 .btn--sm { padding: 0.45rem 0.9rem; min-height: 36px; font-size: var(--fs-sm); }
 .btn--block { width: 100%; }
 .btn.is-loading { pointer-events: none; opacity: 0.8; }
@@ -362,6 +366,12 @@ p { margin: 0 0 var(--space-4); }
 .ref-box { display: inline-block; background: var(--color-navy-900); color: var(--color-gold-500); font-family: var(--font-serif); font-size: clamp(1.4rem, 1rem + 1.5vw, 2rem); letter-spacing: 0.12em; padding: var(--space-3) var(--space-6); border-radius: var(--radius-md); margin: var(--space-4) 0; }
 .confirm .panel { text-align: left; margin-top: var(--space-6); }
 .confirm__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: center; margin-top: var(--space-6); }
+/* Demo notification block (WhatsApp / email) on the confirmation page */
+.notify { margin-top: var(--space-6); text-align: left; }
+.notify__status { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-4); font-size: var(--fs-sm); color: var(--color-success); font-weight: 600; }
+.notify__status .icon { color: var(--color-success); }
+.notify__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.notify__hint { font-size: var(--fs-xs); color: var(--color-muted); margin: var(--space-3) 0 0; }
 
 /* ---------- Footer ---------- */
 .site-footer { background: var(--color-navy-900); color: rgba(255,255,255,0.75); padding-block: var(--space-10) var(--space-6); margin-top: var(--space-12); }

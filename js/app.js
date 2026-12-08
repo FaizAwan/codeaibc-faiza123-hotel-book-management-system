@@ -19,6 +19,8 @@
     jazzcash: { label: "JazzCash", paymentStatus: "Paid (demo)" },
     card: { label: "Debit / Credit Card", paymentStatus: "Paid (demo)" }
   };
+  // Hotel contact used in the WhatsApp message (demo number).
+  const HOTEL_NAME = "Azure Crest Hotel";
 
   /* ---------- Seed data ---------- */
   function seedData() {
@@ -847,6 +849,31 @@
   }
 
   /* ---------- Page: Confirmation ---------- */
+  /* Builds the WhatsApp message text from the booking. Phone numbers are
+     normalised to digits only, which is the format wa.me links expect. */
+  function buildWhatsAppMessage(booking, room) {
+    const method = PAYMENT_METHODS[booking.paymentMethod];
+    const lines = [
+      `Hello ${booking.guestName}, your ${HOTEL_NAME} booking is confirmed.`,
+      "",
+      `Booking reference: ${booking.id}`,
+      `Room: ${room ? room.name : booking.roomId}`,
+      `Check-in: ${formatDate(booking.checkIn)}`,
+      `Check-out: ${formatDate(booking.checkOut)}`,
+      `Nights: ${booking.nights} · Guests: ${booking.guests}`,
+      `Total (incl. tax): ${money(booking.total)}`,
+      `Payment: ${method ? method.label : "—"} (${booking.paymentStatus})`,
+      "",
+      "Demo confirmation. No real payment or message was sent by the hotel."
+    ];
+    return lines.join("\n");
+  }
+  function whatsAppLink(phone, message) {
+    const digits = String(phone || "").replace(/\D/g, "");
+    if (digits.length < 7) return null;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  }
+
   function initConfirmation() {
     const root = document.getElementById("confirm-root");
     const ref = getQuery("ref");
@@ -865,6 +892,8 @@
     const method = PAYMENT_METHODS[booking.paymentMethod];
     const paidNow = booking.paymentStatus && booking.paymentStatus.indexOf("Paid") === 0;
     const headline = paidNow ? "Payment Successful" : "Booking Confirmed";
+    const waMessage = buildWhatsAppMessage(booking, room);
+    const waUrl = whatsAppLink(booking.phone, waMessage);
     document.title = `Booking ${booking.id} confirmed | Azure Crest Hotel`;
     setMeta("robots", "noindex,nofollow");
     root.innerHTML = `
@@ -873,7 +902,7 @@
           <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
         <h1>${headline}</h1>
-        <p class="lead">Thank you, ${escapeHTML(booking.guestName.split(" ")[0])}. A confirmation has been sent to <strong>${escapeHTML(booking.email)}</strong>.</p>
+        <p class="lead">Thank you, ${escapeHTML(booking.guestName.split(" ")[0])}. Your booking details are below.</p>
         <p class="muted">Booking reference</p>
         <div class="ref-box" aria-label="Booking reference ${escapeHTML(booking.id)}">${escapeHTML(booking.id)}</div>
         <div class="panel" style="text-align:left">
@@ -888,6 +917,22 @@
             <li><span>Total (incl. tax)</span><span><strong>${money(booking.total)}</strong></span></li>
           </ul>
           ${paidNow ? '<p class="summary__note" style="margin-top:var(--space-4)">Demo payment only. No money was charged.</p>' : '<p class="summary__note" style="margin-top:var(--space-4)">Please pay at the front desk when you arrive.</p>'}
+
+          <div class="notify" aria-labelledby="notify-title">
+            <h2 id="notify-title" style="font-size:1.1rem">Send your confirmation</h2>
+            <p class="notify__status" role="status" aria-live="polite">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              Confirmation email sent to ${escapeHTML(booking.email)}
+            </p>
+            <div class="notify__actions">
+              ${waUrl
+                ? `<a class="btn btn--whatsapp" href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer">Send confirmation on WhatsApp</a>`
+                : `<button class="btn btn--whatsapp" type="button" disabled>Send confirmation on WhatsApp</button>`}
+            </div>
+            <p class="notify__hint">${waUrl
+              ? "Opens WhatsApp with your booking details ready to send. Demo only: nothing is sent automatically."
+              : "Add a valid phone number to your booking to use WhatsApp."}</p>
+          </div>
         </div>
         <div class="confirm__actions no-print">
           <button class="btn btn--dark" type="button" id="print-btn">Print confirmation</button>
