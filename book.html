@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Book Your Stay | Azure Crest Hotel</title>
-  <meta name="description" content="Complete your hotel booking in a few steps. Enter guest details, review your room and live price summary with taxes, then confirm instantly.">
+  <meta name="description" content="Complete your hotel booking in a few steps. Enter guest details, choose a payment method, review your room and live price summary with taxes, then confirm instantly.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://example.com/book.html">
 
@@ -38,7 +38,8 @@
         <ol class="booking-steps" aria-label="Booking progress">
           <li><span class="is-active"><span class="dot">1</span>Room &amp; dates</span></li>
           <li><span class="is-active"><span class="dot">2</span>Guest details</span></li>
-          <li><span><span class="dot">3</span>Confirmation</span></li>
+          <li><span class="is-active"><span class="dot">3</span>Payment</span></li>
+          <li><span><span class="dot">4</span>Confirmation</span></li>
         </ol>
 
         <div class="room-layout">
@@ -73,19 +74,71 @@
               </div>
               <div class="field">
                 <label for="book-guests">Guests</label>
-                <select class="select" id="book-guests" name="guests"></select>
+                <select class="select" id="book-guests" name="guests" aria-describedby="book-guests-hint"></select>
+                <span class="hint" id="book-guests-hint">Maximum set by the room's capacity.</span>
               </div>
               <div class="field span-2">
                 <label for="guest-requests">Special requests <span class="hint">(optional)</span></label>
                 <textarea class="textarea" id="guest-requests" name="requests" maxlength="500" placeholder="Late arrival, dietary needs, celebration setup…"></textarea>
               </div>
-              <div class="span-2">
-                <div class="checkbox-row">
-                  <input type="checkbox" id="guest-terms" name="terms" aria-describedby="terms-error">
-                  <label for="guest-terms">I agree to the booking policy: free cancellation up to 48 hours before arrival.</label>
-                </div>
-                <span class="field-error" id="terms-error" aria-live="polite"></span>
+            </div>
+
+            <fieldset class="payment" id="payment-fieldset" aria-describedby="payment-error">
+              <legend class="payment__legend">Payment method <span aria-hidden="true">*</span></legend>
+
+              <div class="payment__options" role="radiogroup" aria-label="Payment method">
+                <label class="payment__option">
+                  <input type="radio" name="payment" value="cash" checked>
+                  <span class="payment__body">
+                    <strong>Cash on Arrival</strong>
+                    <span class="muted">Pay at the front desk when you check in.</span>
+                  </span>
+                </label>
+                <label class="payment__option">
+                  <input type="radio" name="payment" value="jazzcash">
+                  <span class="payment__body">
+                    <strong>JazzCash</strong>
+                    <span class="muted">Mobile wallet. Demo only, no money is moved.</span>
+                  </span>
+                </label>
+                <label class="payment__option">
+                  <input type="radio" name="payment" value="card">
+                  <span class="payment__body">
+                    <strong>Debit / Credit Card</strong>
+                    <span class="muted">Visa, Mastercard. Demo only, no card is charged.</span>
+                  </span>
+                </label>
               </div>
+              <span class="field-error" id="payment-error" aria-live="polite"></span>
+
+              <div class="payment__card" id="card-fields" hidden>
+                <div class="form-grid">
+                  <div class="field span-2">
+                    <label for="card-number">Card number <span aria-hidden="true">*</span></label>
+                    <input class="input" id="card-number" type="text" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="23" aria-describedby="card-number-error">
+                    <span class="field-error" id="card-number-error" aria-live="polite"></span>
+                  </div>
+                  <div class="field">
+                    <label for="card-expiry">Expiry (MM/YY) <span aria-hidden="true">*</span></label>
+                    <input class="input" id="card-expiry" type="text" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5" aria-describedby="card-expiry-error">
+                    <span class="field-error" id="card-expiry-error" aria-live="polite"></span>
+                  </div>
+                  <div class="field">
+                    <label for="card-cvv">CVV <span aria-hidden="true">*</span></label>
+                    <input class="input" id="card-cvv" type="password" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4" aria-describedby="card-cvv-error">
+                    <span class="field-error" id="card-cvv-error" aria-live="polite"></span>
+                  </div>
+                </div>
+                <p class="payment__demo muted">Demo only. Do not enter a real card number. Nothing is sent or charged.</p>
+              </div>
+            </fieldset>
+
+            <div class="span-2" style="margin-top:var(--space-5)">
+              <div class="checkbox-row">
+                <input type="checkbox" id="guest-terms" name="terms" aria-describedby="terms-error">
+                <label for="guest-terms">I agree to the booking policy: free cancellation up to 48 hours before arrival.</label>
+              </div>
+              <span class="field-error" id="terms-error" aria-live="polite"></span>
             </div>
 
             <div style="margin-top:var(--space-6);display:flex;gap:var(--space-3);flex-wrap:wrap;justify-content:flex-end">

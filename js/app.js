@@ -1,7 +1,8 @@
 /* ==========================================================
    CodeAIBC Hotel — Application logic (vanilla JS)
    Contains: data store (localStorage), availability,
-   pricing, validation, shared layout, and page controllers.
+   pricing, validation, payment (demo), shared layout,
+   and page controllers.
    ========================================================== */
 (function () {
   "use strict";
@@ -12,6 +13,12 @@
   const ACTIVE_STATUSES = ["Pending", "Confirmed", "Checked-in"]; // these block dates
   const ALL_STATUSES = ["Pending", "Confirmed", "Checked-in", "Checked-out", "Cancelled"];
   const ROOM_TYPES = ["Standard", "Deluxe", "Suite"];
+  // Demo payment methods. Nothing is sent to a real provider.
+  const PAYMENT_METHODS = {
+    cash: { label: "Cash on Arrival", paymentStatus: "Pay on arrival" },
+    jazzcash: { label: "JazzCash", paymentStatus: "Paid (demo)" },
+    card: { label: "Debit / Credit Card", paymentStatus: "Paid (demo)" }
+  };
 
   /* ---------- Seed data ---------- */
   function seedData() {
@@ -57,16 +64,20 @@
       bookings: [
         { id: "HB-AB12CD", roomId: "R201", guestName: "Ayesha Khan", email: "ayesha@example.com", phone: "+92 300 1234567",
           checkIn: d(2), checkOut: d(5), guests: 2, nights: 3, rate: 185, subtotal: 555, tax: 55.5, total: 610.5,
-          status: "Confirmed", requests: "Late check-in please", createdAt: new Date().toISOString() },
+          status: "Confirmed", paymentMethod: "jazzcash", paymentStatus: "Paid (demo)",
+          requests: "Late check-in please", createdAt: new Date().toISOString() },
         { id: "HB-EF34GH", roomId: "R301", guestName: "Daniel Smith", email: "daniel@example.com", phone: "+1 415 5550199",
           checkIn: d(-1), checkOut: d(3), guests: 3, nights: 4, rate: 340, subtotal: 1360, tax: 136, total: 1496,
-          status: "Checked-in", requests: "Extra pillows", createdAt: new Date().toISOString() },
+          status: "Checked-in", paymentMethod: "card", paymentStatus: "Paid (demo)",
+          requests: "Extra pillows", createdAt: new Date().toISOString() },
         { id: "HB-IJ56KL", roomId: "R101", guestName: "Maria Lopez", email: "maria@example.com", phone: "+34 612 345678",
           checkIn: d(7), checkOut: d(9), guests: 1, nights: 2, rate: 120, subtotal: 240, tax: 24, total: 264,
-          status: "Pending", requests: "", createdAt: new Date().toISOString() },
+          status: "Pending", paymentMethod: "cash", paymentStatus: "Pay on arrival",
+          requests: "", createdAt: new Date().toISOString() },
         { id: "HB-MN78OP", roomId: "R302", guestName: "Hassan Ali", email: "hassan@example.com", phone: "+971 50 1234567",
           checkIn: d(-6), checkOut: d(-3), guests: 4, nights: 3, rate: 420, subtotal: 1260, tax: 126, total: 1386,
-          status: "Checked-out", requests: "Anniversary setup", createdAt: new Date().toISOString() }
+          status: "Checked-out", paymentMethod: "cash", paymentStatus: "Paid at hotel",
+          requests: "Anniversary setup", createdAt: new Date().toISOString() }
       ]
     };
   }
@@ -183,6 +194,45 @@
   function validatePhone(v) {
     const s = v.trim();
     return /^\+?[0-9\s()-]{7,20}$/.test(s) && (s.replace(/\D/g, "").length >= 7);
+  }
+
+  /* ---------- Payment helpers (demo only) ---------- */
+  // Luhn checksum, so the demo card field behaves like a real one.
+  function luhnValid(digits) {
+    let sum = 0, alt = false;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let n = Number(digits[i]);
+      if (alt) { n *= 2; if (n > 9) n -= 9; }
+      sum += n;
+      alt = !alt;
+    }
+    return sum % 10 === 0;
+  }
+  function validateCardNumber(v) {
+    const digits = v.replace(/\s/g, "");
+    if (!/^\d{13,19}$/.test(digits)) return "Enter a card number of 13 to 19 digits.";
+    if (!luhnValid(digits)) return "This card number does not look valid. Check and try again.";
+    return "";
+  }
+  function validateExpiry(v) {
+    const m = /^(\d{2})\/(\d{2})$/.exec(v.trim());
+    if (!m) return "Use the format MM/YY.";
+    const month = Number(m[1]), year = 2000 + Number(m[2]);
+    if (month < 1 || month > 12) return "Month must be between 01 and 12.";
+    const now = new Date();
+    const lastDay = new Date(year, month, 0); // last day of the expiry month
+    if (lastDay < new Date(now.getFullYear(), now.getMonth(), 1)) return "This card has expired.";
+    return "";
+  }
+  function validateCVV(v) {
+    return /^\d{3,4}$/.test(v.trim()) ? "" : "CVV must be 3 or 4 digits.";
+  }
+  function formatCardNumber(raw) {
+    return raw.replace(/\D/g, "").slice(0, 19).replace(/(\d{4})(?=\d)/g, "$1 ");
+  }
+  function formatExpiry(raw) {
+    const d = raw.replace(/\D/g, "").slice(0, 4);
+    return d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
   }
 
   /* ---------- Shared layout (header / footer) ---------- */
@@ -337,6 +387,11 @@
   function statusBadge(status) {
     const cls = "badge badge--" + status.toLowerCase().replace(/\s+/g, "-");
     return `<span class="${cls}">${escapeHTML(status)}</span>`;
+  }
+  function paymentBadge(status) {
+    if (!status) return "";
+    const cls = status.indexOf("Paid") === 0 ? "badge--paid" : "badge--pay-later";
+    return `<span class="badge ${cls}">${escapeHTML(status)}</span>`;
   }
 
   /* ---------- Schema.org ---------- */
@@ -599,8 +654,7 @@
     co.value = getQuery("checkout") || addDaysISO(min, 3);
 
     // Guests drop-down: build options from the room's capacity (1..capacity).
-    // The select was empty in the markup, so it could not open. Pre-filled values
-    // from the URL are clamped to the valid range so they cannot exceed capacity.
+    // Pre-filled values from the URL are clamped to the valid range.
     function fillGuests(selected) {
       const max = Math.max(1, Number(room.capacity) || 1);
       let value = parseInt(selected, 10);
@@ -615,10 +669,14 @@
         gs.appendChild(opt);
       }
       gs.disabled = max === 1; // a single-capacity room has nothing to choose
-      gs.setAttribute("aria-describedby", "book-guests-hint");
     }
     fillGuests(getQuery("guests") || "2");
     co.min = addDaysISO(ci.value, 1);
+
+    function selectedPayment() {
+      const checked = form.querySelector('input[name="payment"]:checked');
+      return checked ? checked.value : "cash";
+    }
 
     function renderSummary() {
       const nights = nightsBetween(ci.value, co.value);
@@ -627,17 +685,47 @@
         return null;
       }
       const p = Pricing.calc(room.rate, nights);
+      const method = PAYMENT_METHODS[selectedPayment()];
       summaryBox.innerHTML = `
         <div class="summary__row"><span>${money(room.rate)} × ${nights} night${nights > 1 ? "s" : ""}</span><span>${money(p.subtotal)}</span></div>
         <div class="summary__row"><span>Taxes (${TAX_RATE * 100}%)</span><span>${money(p.tax)}</span></div>
         <div class="summary__row summary__row--total"><span>Total</span><span>${money(p.total)}</span></div>
-        <p class="summary__note">${formatDate(ci.value)} → ${formatDate(co.value)} · ${gs.value} guest(s)</p>`;
+        <p class="summary__note">${formatDate(ci.value)} → ${formatDate(co.value)} · ${gs.value} guest(s) · ${escapeHTML(method.label)}</p>`;
       return { nights, ...p };
     }
 
     ci.addEventListener("change", () => { co.min = addDaysISO(ci.value, 1); if (co.value <= ci.value) co.value = addDaysISO(ci.value, 1); renderSummary(); });
     co.addEventListener("change", renderSummary);
     gs.addEventListener("change", renderSummary);
+
+    /* ----- Payment step ----- */
+    const cardBox = document.getElementById("card-fields");
+    const cardNumber = document.getElementById("card-number");
+    const cardExpiry = document.getElementById("card-expiry");
+    const cardCvv = document.getElementById("card-cvv");
+
+    function syncCardFields() {
+      const isCard = selectedPayment() === "card";
+      cardBox.hidden = !isCard;
+      [cardNumber, cardExpiry, cardCvv].forEach((el) => { el.disabled = !isCard; });
+      if (!isCard) {
+        [cardNumber, cardExpiry, cardCvv].forEach((el) => setFieldError(el, ""));
+      }
+      document.getElementById("payment-error").textContent = "";
+      renderSummary();
+    }
+    form.querySelectorAll('input[name="payment"]').forEach((r) => r.addEventListener("change", syncCardFields));
+    syncCardFields();
+
+    // Friendly input formatting for the demo card fields
+    cardNumber.addEventListener("input", () => {
+      const pos = cardNumber.selectionStart;
+      cardNumber.value = formatCardNumber(cardNumber.value);
+      if (pos !== null) cardNumber.setSelectionRange(cardNumber.value.length, cardNumber.value.length);
+    });
+    cardExpiry.addEventListener("input", () => { cardExpiry.value = formatExpiry(cardExpiry.value); });
+    cardCvv.addEventListener("input", () => { cardCvv.value = cardCvv.value.replace(/\D/g, "").slice(0, 4); });
+
     renderSummary();
 
     const fields = {
@@ -649,6 +737,12 @@
       el.addEventListener("blur", () => setFieldError(el, check(el.value)));
       el.addEventListener("input", () => { if (el.getAttribute("aria-invalid") === "true") setFieldError(el, check(el.value)); });
     });
+
+    const cardChecks = {
+      "card-number": { el: cardNumber, check: validateCardNumber },
+      "card-expiry": { el: cardExpiry, check: validateExpiry },
+      "card-cvv": { el: cardCvv, check: validateCVV }
+    };
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -674,6 +768,21 @@
         alertBox.textContent = `Please choose between 1 and ${room.capacity} guest(s) for this room.`;
         alertBox.hidden = false;
         ok = false; firstBad = firstBad || gs;
+      }
+
+      // Payment method
+      const method = selectedPayment();
+      const paymentErr = PAYMENT_METHODS[method] ? "" : "Please choose a payment method.";
+      document.getElementById("payment-error").textContent = paymentErr;
+      if (paymentErr) { ok = false; firstBad = firstBad || form.querySelector('input[name="payment"]'); }
+
+      // Card details (only when Card is chosen)
+      if (method === "card") {
+        Object.values(cardChecks).forEach(({ el, check }) => {
+          const msg = check(el.value);
+          const valid = setFieldError(el, msg);
+          if (!valid) { ok = false; firstBad = firstBad || el; }
+        });
       }
 
       // Consent
@@ -708,7 +817,8 @@
       btn.disabled = true;
 
       setTimeout(() => { // simulate processing
-        const p = Pricing.calc(room.rate, nightsBetween(ci.value, co.value));
+        const nights = nightsBetween(ci.value, co.value);
+        const p = Pricing.calc(room.rate, nights);
         const booking = {
           id: generateRef(latest.bookings),
           roomId: room.id,
@@ -718,12 +828,14 @@
           checkIn: ci.value,
           checkOut: co.value,
           guests: guestCount,
-          nights: nightsBetween(ci.value, co.value),
+          nights: nights,
           rate: room.rate,
           subtotal: p.subtotal,
           tax: p.tax,
           total: p.total,
           status: "Pending",
+          paymentMethod: method,
+          paymentStatus: PAYMENT_METHODS[method].paymentStatus, // demo: never a real charge
           requests: document.getElementById("guest-requests").value.trim(),
           createdAt: new Date().toISOString()
         };
@@ -750,6 +862,9 @@
       return;
     }
     const room = data.rooms.find((r) => r.id === booking.roomId);
+    const method = PAYMENT_METHODS[booking.paymentMethod];
+    const paidNow = booking.paymentStatus && booking.paymentStatus.indexOf("Paid") === 0;
+    const headline = paidNow ? "Payment Successful" : "Booking Confirmed";
     document.title = `Booking ${booking.id} confirmed | Azure Crest Hotel`;
     setMeta("robots", "noindex,nofollow");
     root.innerHTML = `
@@ -757,8 +872,8 @@
         <div class="confirm__icon" aria-hidden="true">
           <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-        <h1>Thank you, ${escapeHTML(booking.guestName.split(" ")[0])}!</h1>
-        <p class="lead">Your stay request is received. A confirmation has been sent to <strong>${escapeHTML(booking.email)}</strong>.</p>
+        <h1>${headline}</h1>
+        <p class="lead">Thank you, ${escapeHTML(booking.guestName.split(" ")[0])}. A confirmation has been sent to <strong>${escapeHTML(booking.email)}</strong>.</p>
         <p class="muted">Booking reference</p>
         <div class="ref-box" aria-label="Booking reference ${escapeHTML(booking.id)}">${escapeHTML(booking.id)}</div>
         <div class="panel" style="text-align:left">
@@ -767,13 +882,17 @@
             <li><span>Check-in</span><span>${formatDate(booking.checkIn)}</span></li>
             <li><span>Check-out</span><span>${formatDate(booking.checkOut)}</span></li>
             <li><span>Nights &amp; guests</span><span>${booking.nights} night(s) · ${booking.guests} guest(s)</span></li>
-            <li><span>Status</span><span>${statusBadge(booking.status)}</span></li>
-            <li><span>Total paid at hotel (incl. tax)</span><span><strong>${money(booking.total)}</strong></span></li>
+            <li><span>Booking status</span><span>${statusBadge(booking.status)}</span></li>
+            <li><span>Payment method</span><span>${escapeHTML(method ? method.label : "—")}</span></li>
+            <li><span>Payment status</span><span>${paymentBadge(booking.paymentStatus)}</span></li>
+            <li><span>Total (incl. tax)</span><span><strong>${money(booking.total)}</strong></span></li>
           </ul>
+          ${paidNow ? '<p class="summary__note" style="margin-top:var(--space-4)">Demo payment only. No money was charged.</p>' : '<p class="summary__note" style="margin-top:var(--space-4)">Please pay at the front desk when you arrive.</p>'}
         </div>
         <div class="confirm__actions no-print">
           <button class="btn btn--dark" type="button" id="print-btn">Print confirmation</button>
-          <a class="btn btn--outline" href="index.html">Back to home</a>
+          <a class="btn btn--outline" href="dashboard.html">View in dashboard</a>
+          <a class="btn btn--ghost" href="index.html">Back to home</a>
         </div>
       </div>`;
     document.getElementById("print-btn").addEventListener("click", () => window.print());
@@ -895,13 +1014,14 @@
         const room = data.rooms.find((r) => r.id === b.roomId);
         const options = ALL_STATUSES.map((s) => `<option value="${s}"${s === b.status ? " selected" : ""}>${s}</option>`).join("");
         const cancelDisabled = b.status === "Cancelled" || b.status === "Checked-out";
+        const pm = PAYMENT_METHODS[b.paymentMethod];
         return `
           <tr data-id="${escapeHTML(b.id)}">
             <td data-label="Reference"><strong>${escapeHTML(b.id)}</strong></td>
             <td data-label="Guest"><div>${escapeHTML(b.guestName)}</div><small class="muted">${escapeHTML(b.email)}</small></td>
             <td data-label="Room">${escapeHTML(room ? room.name : b.roomId)}</td>
             <td data-label="Dates">${formatDate(b.checkIn)} → ${formatDate(b.checkOut)}<br><small class="muted">${b.nights} night(s)</small></td>
-            <td data-label="Total">${money(b.total)}</td>
+            <td data-label="Total">${money(b.total)}<br><small class="muted">${escapeHTML(pm ? pm.label : "—")}</small></td>
             <td data-label="Status">
               <label class="visually-hidden" for="st-${escapeHTML(b.id)}">Status for ${escapeHTML(b.id)}</label>
               <select class="select" id="st-${escapeHTML(b.id)}" data-action="status">${options}</select>
@@ -1131,6 +1251,11 @@
     const nightsOf = (b) => (validISO(b.checkIn) && validISO(b.checkOut))
       ? Math.max(0, nightsBetween(b.checkIn, b.checkOut))
       : "—";
+    const payCell = (b) => {
+      const pm = PAYMENT_METHODS[b.paymentMethod];
+      const label = pm ? pm.label : "—";
+      return `${escapeHTML(label)}<br>${paymentBadge(b.paymentStatus)}`;
+    };
 
     // Populate the room filter from actual rooms in data
     roomSel.innerHTML = `<option value="All">All rooms</option>` +
@@ -1162,7 +1287,7 @@
       listWrap.hidden = false;
 
       if (!list.length) {
-        tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No bookings match this filter.</td></tr>`;
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="6">No bookings match this filter.</td></tr>`;
         cardsHost.innerHTML = `<p class="muted" style="text-align:center;padding:var(--space-4)">No bookings match this filter.</p>`;
         return;
       }
@@ -1174,6 +1299,7 @@
           <td>${dateCell(b.checkIn)}</td>
           <td>${dateCell(b.checkOut)}</td>
           <td>${nightsOf(b)}</td>
+          <td>${payCell(b)}</td>
         </tr>`).join("");
 
       cardsHost.innerHTML = list.map((b) => `
@@ -1186,6 +1312,7 @@
             <div><dt>Room</dt><dd>${escapeHTML(roomName(b.roomId))}</dd></div>
             <div><dt>Check-in</dt><dd>${dateCell(b.checkIn)}</dd></div>
             <div><dt>Check-out</dt><dd>${dateCell(b.checkOut)}</dd></div>
+            <div><dt>Payment</dt><dd>${payCell(b)}</dd></div>
           </dl>
         </article>`).join("");
     }
