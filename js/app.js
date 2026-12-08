@@ -597,8 +597,27 @@
     ci.min = min;
     ci.value = getQuery("checkin") || addDaysISO(min, 1);
     co.value = getQuery("checkout") || addDaysISO(min, 3);
-    gs.max = room.capacity;
-    gs.value = Math.min(parseInt(getQuery("guests") || "2", 10), room.capacity);
+
+    // Guests drop-down: build options from the room's capacity (1..capacity).
+    // The select was empty in the markup, so it could not open. Pre-filled values
+    // from the URL are clamped to the valid range so they cannot exceed capacity.
+    function fillGuests(selected) {
+      const max = Math.max(1, Number(room.capacity) || 1);
+      let value = parseInt(selected, 10);
+      if (!Number.isFinite(value) || value < 1) value = 1;
+      if (value > max) value = max;
+      gs.innerHTML = "";
+      for (let n = 1; n <= max; n++) {
+        const opt = document.createElement("option");
+        opt.value = String(n);
+        opt.textContent = n === 1 ? "1 guest" : `${n} guests`;
+        if (n === value) opt.selected = true;
+        gs.appendChild(opt);
+      }
+      gs.disabled = max === 1; // a single-capacity room has nothing to choose
+      gs.setAttribute("aria-describedby", "book-guests-hint");
+    }
+    fillGuests(getQuery("guests") || "2");
     co.min = addDaysISO(ci.value, 1);
 
     function renderSummary() {
@@ -648,6 +667,15 @@
       setFieldError(co, dateErr);
       if (dateErr) { ok = false; firstBad = firstBad || co; }
 
+      // Guests: must be a whole number between 1 and the room's capacity
+      const guestCount = parseInt(gs.value, 10);
+      if (!Number.isFinite(guestCount) || guestCount < 1 || guestCount > room.capacity) {
+        alertBox.className = "form-alert form-alert--error";
+        alertBox.textContent = `Please choose between 1 and ${room.capacity} guest(s) for this room.`;
+        alertBox.hidden = false;
+        ok = false; firstBad = firstBad || gs;
+      }
+
       // Consent
       const terms = document.getElementById("guest-terms");
       const termsErr = terms.checked ? "" : "Please accept the booking policy.";
@@ -655,6 +683,10 @@
       if (termsErr) { ok = false; firstBad = firstBad || terms; }
 
       if (!ok) {
+        if (!alertBox.hidden && alertBox.textContent.indexOf("guest") !== -1) {
+          firstBad && firstBad.focus();
+          return;
+        }
         alertBox.className = "form-alert form-alert--error";
         alertBox.textContent = "Please fix the highlighted fields.";
         alertBox.hidden = false;
@@ -685,7 +717,7 @@
           phone: document.getElementById("guest-phone").value.trim(),
           checkIn: ci.value,
           checkOut: co.value,
-          guests: parseInt(gs.value, 10),
+          guests: guestCount,
           nights: nightsBetween(ci.value, co.value),
           rate: room.rate,
           subtotal: p.subtotal,
