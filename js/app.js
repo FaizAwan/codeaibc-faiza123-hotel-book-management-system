@@ -20,9 +20,9 @@
     card: { label: "Debit / Credit Card", paymentStatus: "Paid (demo)" }
   };
   // Hotel name and contact number used in the WhatsApp message.
-  // The number is a DEMO PLACEHOLDER; replace it with the hotel's real WhatsApp number.
+  // DEMO ONLY: this is a demo number. Replace it with the hotel's real WhatsApp number before publishing.
   const HOTEL_NAME = "Azure Crest Hotel";
-  const HOTEL_WHATSAPP = "+1 555 010 0100";
+  const HOTEL_WHATSAPP = "923001234567";
   // Simulated email delivery delay on the confirmation page (demo only).
   const EMAIL_DEMO_DELAY_MS = 1200;
 
@@ -952,14 +952,14 @@
               ${waUrl
                 ? `<a class="btn btn--whatsapp btn--block-sm" id="wa-btn" href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer">
                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3.2 17L2 22l5.1-1.3A11 11 0 1 0 20.5 3.5zM12 20.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.8 11.8 0 0 0 4.5 4c2.1.9 2.5.7 3 .7a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>
-                     Send confirmation on WhatsApp
+                     Send confirmation on WhatsApp <span class="badge badge--demo">Demo</span>
                    </a>`
-                : `<button class="btn btn--whatsapp" type="button" disabled>Send confirmation on WhatsApp</button>`}
+                : `<button class="btn btn--whatsapp" type="button" disabled>Send confirmation on WhatsApp <span class="badge badge--demo">Demo</span></button>`}
             </div>
             <p class="notify__hint">${waUrl
               ? (usingHotelNumber
-                  ? "No valid phone on this booking, so the message opens the hotel's WhatsApp. Demo only: nothing is sent automatically."
-                  : "Opens WhatsApp with your booking details ready to send. Demo only: nothing is sent automatically.")
+                  ? "Demo only. No valid phone on this booking, so the message opens the hotel's demo WhatsApp number. Nothing is sent automatically."
+                  : "Demo only. Opens WhatsApp with your booking details ready to send. Nothing is sent automatically.")
               : "WhatsApp is unavailable for this booking."}</p>
           </div>
         </div>
