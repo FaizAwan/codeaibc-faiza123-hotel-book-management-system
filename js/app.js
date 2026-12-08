@@ -19,8 +19,12 @@
     jazzcash: { label: "JazzCash", paymentStatus: "Paid (demo)" },
     card: { label: "Debit / Credit Card", paymentStatus: "Paid (demo)" }
   };
-  // Hotel contact used in the WhatsApp message (demo number).
+  // Hotel name and contact number used in the WhatsApp message.
+  // The number is a DEMO PLACEHOLDER; replace it with the hotel's real WhatsApp number.
   const HOTEL_NAME = "Azure Crest Hotel";
+  const HOTEL_WHATSAPP = "+1 555 010 0100";
+  // Simulated email delivery delay on the confirmation page (demo only).
+  const EMAIL_DEMO_DELAY_MS = 1200;
 
   /* ---------- Seed data ---------- */
   function seedData() {
@@ -849,29 +853,51 @@
   }
 
   /* ---------- Page: Confirmation ---------- */
-  /* Builds the WhatsApp message text from the booking. Phone numbers are
-     normalised to digits only, which is the format wa.me links expect. */
+  /* Builds the WhatsApp message text from the booking. Lines whose value is
+     missing are left out, so no "undefined" ever appears in the message. */
   function buildWhatsAppMessage(booking, room) {
     const method = PAYMENT_METHODS[booking.paymentMethod];
     const lines = [
-      `Hello ${booking.guestName}, your ${HOTEL_NAME} booking is confirmed.`,
-      "",
-      `Booking reference: ${booking.id}`,
-      `Room: ${room ? room.name : booking.roomId}`,
-      `Check-in: ${formatDate(booking.checkIn)}`,
-      `Check-out: ${formatDate(booking.checkOut)}`,
-      `Nights: ${booking.nights} · Guests: ${booking.guests}`,
-      `Total (incl. tax): ${money(booking.total)}`,
-      `Payment: ${method ? method.label : "—"} (${booking.paymentStatus})`,
-      "",
-      "Demo confirmation. No real payment or message was sent by the hotel."
+      `Hello ${booking.guestName || "guest"}, your ${HOTEL_NAME} booking is confirmed.`,
+      ""
     ];
+    if (booking.id) lines.push(`Booking reference: ${booking.id}`);
+    if (room || booking.roomId) lines.push(`Room: ${room ? room.name : booking.roomId}`);
+    if (booking.checkIn) lines.push(`Check-in: ${formatDate(booking.checkIn)}`);
+    if (booking.checkOut) lines.push(`Check-out: ${formatDate(booking.checkOut)}`);
+    if (booking.nights || booking.guests) {
+      const parts = [];
+      if (booking.nights) parts.push(`Nights: ${booking.nights}`);
+      if (booking.guests) parts.push(`Guests: ${booking.guests}`);
+      lines.push(parts.join(" · "));
+    }
+    if (booking.total != null) lines.push(`Total (incl. tax): ${money(booking.total)}`);
+    if (method) lines.push(`Payment: ${method.label}${booking.paymentStatus ? " (" + booking.paymentStatus + ")" : ""}`);
+    lines.push("", "Demo confirmation. No real payment or message was sent by the hotel.");
     return lines.join("\n");
   }
+
+  /* Returns a wa.me URL. Uses the guest's phone when it is valid, otherwise the hotel number.
+     Digits only, as wa.me requires. Returns null when no usable number exists. */
   function whatsAppLink(phone, message) {
-    const digits = String(phone || "").replace(/\D/g, "");
+    let digits = String(phone || "").replace(/\D/g, "");
+    if (digits.length < 7) digits = String(HOTEL_WHATSAPP).replace(/\D/g, "");
     if (digits.length < 7) return null;
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  }
+
+  /* Demo-only email notice: a short loading state, then success. Always succeeds. */
+  function runEmailDemo(statusEl, email) {
+    const who = email ? ` to ${escapeHTML(email)}` : "";
+    statusEl.className = "notify__status notify__status--loading";
+    statusEl.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Sending confirmation email…</span>`;
+    setTimeout(() => {
+      statusEl.className = "notify__status notify__status--success";
+      statusEl.innerHTML = `
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Confirmation email sent${who}.</span>
+        <span class="badge badge--demo">Demo</span>`;
+    }, EMAIL_DEMO_DELAY_MS);
   }
 
   function initConfirmation() {
@@ -894,6 +920,7 @@
     const headline = paidNow ? "Payment Successful" : "Booking Confirmed";
     const waMessage = buildWhatsAppMessage(booking, room);
     const waUrl = whatsAppLink(booking.phone, waMessage);
+    const usingHotelNumber = !String(booking.phone || "").replace(/\D/g, "").length >= 7;
     document.title = `Booking ${booking.id} confirmed | Azure Crest Hotel`;
     setMeta("robots", "noindex,nofollow");
     root.innerHTML = `
@@ -902,7 +929,7 @@
           <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
         <h1>${headline}</h1>
-        <p class="lead">Thank you, ${escapeHTML(booking.guestName.split(" ")[0])}. Your booking details are below.</p>
+        <p class="lead">Thank you, ${escapeHTML((booking.guestName || "guest").split(" ")[0])}. Your booking details are below.</p>
         <p class="muted">Booking reference</p>
         <div class="ref-box" aria-label="Booking reference ${escapeHTML(booking.id)}">${escapeHTML(booking.id)}</div>
         <div class="panel" style="text-align:left">
@@ -919,19 +946,21 @@
           ${paidNow ? '<p class="summary__note" style="margin-top:var(--space-4)">Demo payment only. No money was charged.</p>' : '<p class="summary__note" style="margin-top:var(--space-4)">Please pay at the front desk when you arrive.</p>'}
 
           <div class="notify" aria-labelledby="notify-title">
-            <h2 id="notify-title" style="font-size:1.1rem">Send your confirmation</h2>
-            <p class="notify__status" role="status" aria-live="polite">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-              Confirmation email sent to ${escapeHTML(booking.email)}
-            </p>
+            <h2 id="notify-title" class="notify__title">Next steps</h2>
+            <p class="notify__status" id="email-status" role="status" aria-live="polite"></p>
             <div class="notify__actions">
               ${waUrl
-                ? `<a class="btn btn--whatsapp" href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer">Send confirmation on WhatsApp</a>`
+                ? `<a class="btn btn--whatsapp btn--block-sm" id="wa-btn" href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer">
+                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3.2 17L2 22l5.1-1.3A11 11 0 1 0 20.5 3.5zM12 20.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.8 11.8 0 0 0 4.5 4c2.1.9 2.5.7 3 .7a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>
+                     Send confirmation on WhatsApp
+                   </a>`
                 : `<button class="btn btn--whatsapp" type="button" disabled>Send confirmation on WhatsApp</button>`}
             </div>
             <p class="notify__hint">${waUrl
-              ? "Opens WhatsApp with your booking details ready to send. Demo only: nothing is sent automatically."
-              : "Add a valid phone number to your booking to use WhatsApp."}</p>
+              ? (usingHotelNumber
+                  ? "No valid phone on this booking, so the message opens the hotel's WhatsApp. Demo only: nothing is sent automatically."
+                  : "Opens WhatsApp with your booking details ready to send. Demo only: nothing is sent automatically.")
+              : "WhatsApp is unavailable for this booking."}</p>
           </div>
         </div>
         <div class="confirm__actions no-print">
@@ -940,7 +969,22 @@
           <a class="btn btn--ghost" href="index.html">Back to home</a>
         </div>
       </div>`;
+
     document.getElementById("print-btn").addEventListener("click", () => window.print());
+
+    // Email notice (demo): loading then success
+    runEmailDemo(document.getElementById("email-status"), booking.email);
+
+    // Prevent double-triggering the WhatsApp link
+    const wa = document.getElementById("wa-btn");
+    if (wa) {
+      wa.addEventListener("click", (e) => {
+        if (wa.dataset.sent === "1") { e.preventDefault(); return; }
+        wa.dataset.sent = "1";
+        wa.setAttribute("aria-disabled", "true");
+        setTimeout(() => { wa.dataset.sent = "0"; wa.removeAttribute("aria-disabled"); }, 1500);
+      });
+    }
   }
 
   /* ---------- Page: Contact ---------- */
