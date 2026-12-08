@@ -2,7 +2,7 @@
    CodeAIBC Hotel — Application logic (vanilla JS)
    Contains: data store (localStorage), availability,
    pricing, validation, payment (demo), shared layout,
-   and page controllers.
+   WhatsApp contact (demo), and page controllers.
    ========================================================== */
 (function () {
   "use strict";
@@ -19,10 +19,13 @@
     jazzcash: { label: "JazzCash", paymentStatus: "Paid (demo)" },
     card: { label: "Debit / Credit Card", paymentStatus: "Paid (demo)" }
   };
-  // Hotel name and contact number used in the WhatsApp message.
+  // Hotel name and contact number used in the WhatsApp links and messages.
   // DEMO ONLY: this is a demo number. Replace it with the hotel's real WhatsApp number before publishing.
+  // Format: country code + number, digits only, no plus sign, no spaces.
   const HOTEL_NAME = "Azure Crest Hotel";
   const HOTEL_WHATSAPP = "923001234567";
+  // Default pre-filled message for the contact button (demo).
+  const WHATSAPP_CONTACT_TEXT = "Hello, I would like to ask about a room booking.";
   // Simulated email delivery delay on the confirmation page (demo only).
   const EMAIL_DEMO_DELAY_MS = 1200;
 
@@ -241,6 +244,19 @@
     return d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
   }
 
+  /* ---------- WhatsApp (demo) helpers ---------- */
+  // Returns only the digits of the configured hotel number, or "" if it is invalid.
+  function hotelWhatsAppDigits() {
+    const digits = String(HOTEL_WHATSAPP || "").replace(/\D/g, "");
+    return digits.length >= 7 && digits.length <= 15 ? digits : "";
+  }
+  // Click-to-chat URL with a URL-encoded pre-filled message.
+  function hotelWhatsAppContactUrl(text) {
+    const digits = hotelWhatsAppDigits();
+    if (!digits) return null;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text || WHATSAPP_CONTACT_TEXT)}`;
+  }
+
   /* ---------- Shared layout (header / footer) ---------- */
   const NAV = [
     { href: "index.html", label: "Home", key: "index" },
@@ -251,6 +267,8 @@
     menu: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
     close: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>'
   };
+  // WhatsApp glyph, reused by the header-free floating button and contact section.
+  const WHATSAPP_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3.2 17L2 22l5.1-1.3A11 11 0 1 0 20.5 3.5zM12 20.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.8 11.8 0 0 0 4.5 4c2.1.9 2.5.7 3 .7a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>';
 
   function pageKey() {
     const file = (location.pathname.split("/").pop() || "index.html").replace(".html", "");
@@ -339,6 +357,24 @@
       </footer>`;
     const y = host.querySelector("#year");
     if (y) y.textContent = new Date().getFullYear();
+  }
+
+  /* Floating WhatsApp (demo) button. Shown on public pages only.
+     Hidden on admin and dashboard pages, and when the number is invalid. */
+  const WHATSAPP_HIDDEN_PAGES = ["admin", "dashboard"];
+  function renderFloatingWhatsApp() {
+    const page = document.body.dataset.page || pageKey();
+    if (WHATSAPP_HIDDEN_PAGES.includes(page)) return;
+    const url = hotelWhatsAppContactUrl(WHATSAPP_CONTACT_TEXT);
+    if (!url) return; // no valid number: do not show a broken link
+    const link = document.createElement("a");
+    link.className = "wa-float";
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.setAttribute("aria-label", "Chat with us on WhatsApp (demo number)");
+    link.innerHTML = `${WHATSAPP_ICON}<span class="wa-float__label">WhatsApp</span><span class="badge badge--demo" aria-hidden="true">Demo</span>`;
+    document.body.appendChild(link);
   }
 
   /* ---------- Small UI helpers ---------- */
@@ -881,7 +917,7 @@
      Digits only, as wa.me requires. Returns null when no usable number exists. */
   function whatsAppLink(phone, message) {
     let digits = String(phone || "").replace(/\D/g, "");
-    if (digits.length < 7) digits = String(HOTEL_WHATSAPP).replace(/\D/g, "");
+    if (digits.length < 7) digits = hotelWhatsAppDigits();
     if (digits.length < 7) return null;
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
   }
@@ -951,7 +987,7 @@
             <div class="notify__actions">
               ${waUrl
                 ? `<a class="btn btn--whatsapp btn--block-sm" id="wa-btn" href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer">
-                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3.2 17L2 22l5.1-1.3A11 11 0 1 0 20.5 3.5zM12 20.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.8 11.8 0 0 0 4.5 4c2.1.9 2.5.7 3 .7a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>
+                     ${WHATSAPP_ICON}
                      Send confirmation on WhatsApp <span class="badge badge--demo">Demo</span>
                    </a>`
                 : `<button class="btn btn--whatsapp" type="button" disabled>Send confirmation on WhatsApp <span class="badge badge--demo">Demo</span></button>`}
@@ -988,7 +1024,23 @@
   }
 
   /* ---------- Page: Contact ---------- */
+  /* Contact section: a WhatsApp (demo) call-to-action under the contact form. */
+  function renderContactWhatsApp() {
+    const host = document.getElementById("contact-whatsapp");
+    if (!host) return;
+    const url = hotelWhatsAppContactUrl(WHATSAPP_CONTACT_TEXT);
+    if (!url) { host.hidden = true; return; }
+    host.innerHTML = `
+      <p class="muted" style="margin:0 0 var(--space-2)">Prefer a quick message?</p>
+      <a class="btn btn--whatsapp btn--block" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">
+        ${WHATSAPP_ICON}
+        Chat with us on WhatsApp <span class="badge badge--demo">Demo</span>
+      </a>
+      <p class="notify__hint">Demo number. Opens WhatsApp in a new tab. Nothing is sent automatically.</p>`;
+  }
+
   function initContact() {
+    renderContactWhatsApp();
     const form = document.getElementById("contact-form");
     const fields = {
       name: { el: document.getElementById("c-name"), check: (v) => v.trim().length >= 2 ? "" : "Please enter your name." },
@@ -1478,6 +1530,7 @@
   function boot() {
     renderHeader();
     renderFooter();
+    renderFloatingWhatsApp();
     const page = document.body.dataset.page;
     try {
       switch (page) {

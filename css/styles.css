@@ -400,6 +400,38 @@ p { margin: 0 0 var(--space-4); }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 1.5s; } }
 
+/* ---------- WhatsApp (demo) contact ---------- */
+/* Floating button, bottom-right on public pages. Sits above the bottom
+   safe area on phones and stays clear of the toast stack. */
+.wa-float {
+  position: fixed; right: var(--space-4); bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 70; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: 48px; padding: 0.6rem 1rem; border-radius: 999px;
+  background: var(--color-whatsapp); color: #fff; text-decoration: none; font-weight: 600;
+  box-shadow: var(--shadow-md);
+  transition: background var(--transition), transform 120ms ease, box-shadow var(--transition);
+}
+.wa-float .icon { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+.wa-float:hover { background: var(--color-whatsapp-dark); color: #fff; transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.wa-float:active { transform: translateY(1px); }
+.wa-float:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(31,143,78,0.6); }
+.wa-float .badge--demo { margin-left: 0; }
+/* Hide the text label on small screens, keep a round icon-only button */
+@media (max-width: 480px) {
+  .wa-float { padding: 0; width: 56px; height: 56px; justify-content: center; }
+  .wa-float__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .wa-float .badge--demo { position: absolute; top: -6px; right: -6px; font-size: 0.6rem; padding: 0.1rem 0.4rem; }
+  .wa-float { position: fixed; }
+}
+/* Keep the button above the toast stack and clear of the footer on small screens */
+.toast-stack { bottom: calc(var(--space-5) + 72px); }
+@media (min-width: 481px) { .toast-stack { bottom: var(--space-5); right: calc(var(--space-5) + 180px); } }
+@media (prefers-reduced-motion: reduce) { .wa-float, .wa-float:hover { transform: none; transition: none; } }
+
+/* Contact section (contact.html) */
+#contact-whatsapp { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
+#contact-whatsapp[hidden] { display: none; }
+
 /* ---------- Footer ---------- */
 .site-footer { background: var(--color-navy-900); color: rgba(255,255,255,0.75); padding-block: var(--space-10) var(--space-6); margin-top: var(--space-12); }
 .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1.2fr; gap: var(--space-8); }
@@ -538,7 +570,7 @@ td .select { padding: 0.35rem 0.6rem; min-height: 36px; width: auto; font-size: 
 
 /* ---------- Print ---------- */
 @media print {
-  .site-header, .site-footer, .no-print, .skip-link, .admin-sidebar { display: none !important; }
+  .site-header, .site-footer, .no-print, .skip-link, .admin-sidebar, .wa-float { display: none !important; }
   body { background: #fff; }
   .panel, .confirm .panel { box-shadow: none; }
 }
