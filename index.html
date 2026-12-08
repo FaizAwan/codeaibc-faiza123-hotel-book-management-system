@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Azure Crest Hotel | Luxury Rooms &amp; Suites — Hotel Booking</title>
+  <meta name="description" content="Book luxury hotel rooms, deluxe rooms and premier suites online. Best rate guarantee, free Wi-Fi, breakfast options and 24/7 concierge at Azure Crest Hotel.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://example.com/index.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Azure Crest Hotel">
+  <meta property="og:title" content="Azure Crest Hotel | Luxury Rooms &amp; Suites">
+  <meta property="og:description" content="Book luxury hotel rooms, deluxe rooms and premier suites online with live availability.">
+  <meta property="og:url" content="https://example.com/index.html">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Azure Crest Hotel | Luxury Rooms &amp; Suites">
+  <meta name="twitter:description" content="Book luxury hotel rooms and suites online.">
+  <meta name="twitter:image" content="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80">
+
+  <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c9a24a'/%3E%3Ctext x='50' y='66' font-size='54' text-anchor='middle' fill='%230b1a2e' font-family='Georgia'%3EA%3C/text%3E%3C/svg%3E">
+</head>
+<body data-page="home">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <img class="hero__bg" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=70" alt="" width="1800" height="1000" fetchpriority="high">
+      <div class="hero__bg-overlay" aria-hidden="true"></div>
+      <div class="container">
+        <div class="hero__content">
+          <span class="eyebrow">Welcome to Azure Crest</span>
+          <h1 id="hero-title">Stay where every room tells a story</h1>
+          <p class="lead">Handpicked standard rooms, deluxe retreats and panoramic suites. Choose your dates, see live availability and book in under two minutes.</p>
+        </div>
+
+        <form class="hero__search" id="search-form" role="search" aria-label="Search available rooms">
+          <div class="field">
+            <label for="search-checkin">Check-in</label>
+            <input class="input" type="date" id="search-checkin" name="checkin" required>
+          </div>
+          <div class="field">
+            <label for="search-checkout">Check-out</label>
+            <input class="input" type="date" id="search-checkout" name="checkout" required>
+          </div>
+          <div class="field">
+            <label for="search-guests">Guests</label>
+            <select class="select" id="search-guests" name="guests">
+              <option value="1">1 guest</option>
+              <option value="2" selected>2 guests</option>
+              <option value="3">3 guests</option>
+              <option value="4">4 guests</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="search-room">Room type</label>
+            <select class="select" id="search-room" name="type">
+              <option value="All">All rooms</option>
+              <option value="Standard">Standard</option>
+              <option value="Deluxe">Deluxe</option>
+              <option value="Suite">Suite</option>
+            </select>
+          </div>
+          <button class="btn btn--primary" type="submit">Check availability</button>
+        </form>
+
+        <div class="trust-strip">
+          <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>4.8 average rating</span>
+          <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Best rate guarantee</span>
+          <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>24/7 concierge</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="featured-title">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Our rooms</span>
+          <h2 id="featured-title">Featured rooms &amp; suites</h2>
+          <p>Every room is designed for rest, with premium linens, rainfall showers and thoughtful details.</p>
+        </div>
+        <div class="grid grid-3" id="featured-rooms">
+          <div class="card card--static"><div class="card__body"><div class="skeleton" style="height:200px"></div></div></div>
+          <div class="card card--static"><div class="card__body"><div class="skeleton" style="height:200px"></div></div></div>
+          <div class="card card--static"><div class="card__body"><div class="skeleton" style="height:200px"></div></div></div>
+        </div>
+        <div class="mt-8" style="text-align:center;margin-top:var(--space-8)">
+          <a class="btn btn--outline" href="rooms.html">View all rooms</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt" aria-labelledby="amenities-title">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Amenities</span>
+          <h2 id="amenities-title">Everything you need, thoughtfully included</h2>
+          <p>From the moment you arrive to your final checkout, our team takes care of the details.</p>
+        </div>
+        <div class="amenities">
+          <div class="amenity">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>
+            <div><strong>High-speed Wi-Fi</strong><span>Fast connection in every room</span></div>
+          </div>
+          <div class="amenity">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18v6H3z"/><path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/></svg>
+            <div><strong>Breakfast options</strong><span>Local and continental menus</span></div>
+          </div>
+          <div class="amenity">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/></svg>
+            <div><strong>Airport transfer</strong><span>Private car on request</span></div>
+          </div>
+          <div class="amenity">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <div><strong>In-room safe</strong><span>Secure storage for valuables</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="reviews-title">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Guest reviews</span>
+          <h2 id="reviews-title">Loved by travellers</h2>
+          <p>Hear from guests who chose Azure Crest for their stay.</p>
+        </div>
+        <div class="grid grid-3">
+          <article class="card card--static review">
+            <div class="review__stars" aria-label="5 out of 5 stars">★★★★★</div>
+            <blockquote>“The Deluxe King was spotless and quiet, and the staff remembered our anniversary. We will absolutely return.”</blockquote>
+            <cite>— Ayesha K., Lahore</cite>
+          </article>
+          <article class="card card--static review">
+            <div class="review__stars" aria-label="5 out of 5 stars">★★★★★</div>
+            <blockquote>“Booking was effortless and the Ocean Suite view at sunrise was unforgettable. Breakfast was excellent.”</blockquote>
+            <cite>— Daniel S., San Francisco</cite>
+          </article>
+          <article class="card card--static review">
+            <div class="review__stars" aria-label="4 out of 5 stars">★★★★☆</div>
+            <blockquote>“Comfortable standard room in a great location. Wi-Fi was fast enough for remote work all week.”</blockquote>
+            <cite>— Maria L., Madrid</cite>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt">
+      <div class="container">
+        <div class="cta-band">
+          <span class="eyebrow" style="color:var(--color-gold-500)">Ready when you are</span>
+          <h2>Reserve your room today</h2>
+          <p>Live availability, transparent pricing and instant confirmation. No hidden fees.</p>
+          <a class="btn btn--primary" href="rooms.html">Book Now</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="js/app.js" defer></script>
+</body>
+</html>

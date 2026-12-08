@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Dashboard | Azure Crest Hotel</title>
+  <meta name="description" content="Staff dashboard for managing bookings and rooms.">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="canonical" href="https://example.com/admin.html">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c9a24a'/%3E%3Ctext x='50' y='66' font-size='54' text-anchor='middle' fill='%230b1a2e' font-family='Georgia'%3EA%3C/text%3E%3C/svg%3E">
+</head>
+<body class="admin" data-page="admin">
+  <a class="skip-link" href="#admin-main">Skip to dashboard</a>
+
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin navigation">
+      <a class="brand" href="index.html">
+        <span class="brand__mark" aria-hidden="true">A</span>Azure Crest
+      </a>
+      <nav aria-label="Dashboard sections">
+        <div class="admin-nav">
+          <a href="#overview" aria-current="page">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            Overview
+          </a>
+          <a href="#bookings">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            Bookings
+          </a>
+          <a href="#rooms">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/></svg>
+            Rooms
+          </a>
+          <a href="index.html">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            View website
+          </a>
+        </div>
+      </nav>
+      <button class="btn btn--outline btn--sm" type="button" id="reset-btn" style="margin-top:auto;color:#fff;border-color:rgba(255,255,255,0.4)">Reset demo data</button>
+    </aside>
+    <div class="admin-backdrop" id="admin-backdrop"></div>
+
+    <main class="admin-main" id="admin-main">
+      <div class="admin-topbar">
+        <div style="display:flex;align-items:center;gap:var(--space-3)">
+          <button class="btn btn--outline btn--sm admin-menu-btn" type="button" id="admin-menu-btn" aria-controls="admin-sidebar" aria-expanded="false">Menu</button>
+          <h1>Dashboard</h1>
+        </div>
+        <span class="muted" style="font-size:var(--fs-sm)">Data is stored in this browser</span>
+      </div>
+
+      <section id="overview" aria-labelledby="stats-title">
+        <h2 id="stats-title" class="visually-hidden">Key statistics</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat__label">Total bookings</div>
+            <div class="stat__value" id="stat-total">0</div>
+            <div class="stat__meta">All time</div>
+          </div>
+          <div class="stat">
+            <div class="stat__label">Occupancy tonight</div>
+            <div class="stat__value" id="stat-occ">0%</div>
+            <div class="stat__bar" aria-hidden="true"><span id="stat-occ-bar" style="width:0%"></span></div>
+          </div>
+          <div class="stat">
+            <div class="stat__label">Revenue (incl. tax)</div>
+            <div class="stat__value" id="stat-rev">$0.00</div>
+            <div class="stat__meta">Excludes cancelled</div>
+          </div>
+          <div class="stat">
+            <div class="stat__label">Pending approval</div>
+            <div class="stat__value" id="stat-pending">0</div>
+            <div class="stat__meta">Needs confirmation</div>
+          </div>
+        </div>
+
+        <div class="dash-two" style="margin-bottom:var(--space-6)">
+          <div class="admin-panel">
+            <div class="admin-panel__head"><h2>Bookings by room type</h2></div>
+            <div style="padding:var(--space-5)" id="type-breakdown"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="bookings" class="admin-panel" aria-labelledby="bookings-title">
+        <div class="admin-panel__head">
+          <h2 id="bookings-title">Bookings</h2>
+          <div class="admin-panel__tools">
+            <label class="visually-hidden" for="booking-search">Search bookings</label>
+            <input class="input" type="search" id="booking-search" placeholder="Search reference, guest, email">
+            <label class="visually-hidden" for="booking-status-filter">Filter by status</label>
+            <select class="select" id="booking-status-filter">
+              <option value="All">All statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Checked-in">Checked-in</option>
+              <option value="Checked-out">Checked-out</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap table-wrap--cards">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Reference</th>
+                <th scope="col">Guest</th>
+                <th scope="col">Room</th>
+                <th scope="col">Dates</th>
+                <th scope="col">Total</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="rooms" class="admin-panel" aria-labelledby="rooms-title">
+        <div class="admin-panel__head">
+          <h2 id="rooms-title">Room management</h2>
+          <button class="btn btn--primary btn--sm" type="button" id="add-room-btn">Add room</button>
+        </div>
+        <div class="table-wrap table-wrap--cards">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Room</th>
+                <th scope="col">Type</th>
+                <th scope="col">Rate</th>
+                <th scope="col">Capacity</th>
+                <th scope="col">Visibility</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rooms-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Room add/edit modal -->
+  <div class="modal-backdrop" id="room-modal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 id="room-modal-title">Add room</h2>
+        <button class="btn btn--ghost btn--sm" type="button" id="room-modal-close" aria-label="Close">✕</button>
+      </div>
+      <form id="room-form" novalidate style="margin-top:var(--space-4)">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="r-name">Room name</label>
+            <input class="input" id="r-name" type="text" required aria-describedby="r-name-error">
+            <span class="field-error" id="r-name-error" aria-live="polite"></span>
+          </div>
+          <div class="field">
+            <label for="r-type">Type</label>
+            <select class="select" id="r-type">
+              <option>Standard</option>
+              <option>Deluxe</option>
+              <option>Suite</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-status">Visibility</label>
+            <select class="select" id="r-status">
+              <option value="active">Active (bookable)</option>
+              <option value="hidden">Hidden</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-rate">Rate per night ($)</label>
+            <input class="input" id="r-rate" type="number" min="1" step="1" required aria-describedby="r-rate-error">
+            <span class="field-error" id="r-rate-error" aria-live="polite"></span>
+          </div>
+          <div class="field">
+            <label for="r-capacity">Capacity (guests)</label>
+            <select class="select" id="r-capacity">
+              <option>1</option><option>2</option><option>3</option><option>4</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-size">Size (m²)</label>
+            <input class="input" id="r-size" type="number" min="1" step="1" required aria-describedby="r-size-error">
+            <span class="field-error" id="r-size-error" aria-live="polite"></span>
+          </div>
+          <div class="field">
+            <label for="r-image">Image URL</label>
+            <input class="input" id="r-image" type="url" required aria-describedby="r-image-error" placeholder="https://…">
+            <span class="field-error" id="r-image-error" aria-live="polite"></span>
+          </div>
+          <div class="field span-2">
+            <label for="r-desc">Description</label>
+            <textarea class="textarea" id="r-desc" maxlength="400"></textarea>
+          </div>
+          <div class="field span-2">
+            <label for="r-amenities">Amenities <span class="hint">(comma separated)</span></label>
+            <input class="input" id="r-amenities" type="text">
+          </div>
+        </div>
+        <div class="modal__actions">
+          <button class="btn btn--outline" type="button" id="room-modal-cancel">Cancel</button>
+          <button class="btn btn--primary" type="submit">Save room</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/app.js" defer></script>
+</body>
+</html>

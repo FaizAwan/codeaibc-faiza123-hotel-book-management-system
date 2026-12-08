@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rooms &amp; Suites | Standard, Deluxe &amp; Suite Booking | Azure Crest Hotel</title>
+  <meta name="description" content="Compare standard rooms, deluxe rooms and premier suites. Filter by type and price, check live availability and book your hotel stay online.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://example.com/rooms.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Rooms &amp; Suites | Azure Crest Hotel">
+  <meta property="og:description" content="Standard, deluxe and suite rooms with live availability and price filters.">
+  <meta property="og:url" content="https://example.com/rooms.html">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Rooms &amp; Suites | Azure Crest Hotel">
+  <meta name="twitter:description" content="Find the perfect room: standard, deluxe or suite.">
+
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c9a24a'/%3E%3Ctext x='50' y='66' font-size='54' text-anchor='middle' fill='%230b1a2e' font-family='Georgia'%3EA%3C/text%3E%3C/svg%3E">
+</head>
+<body data-page="rooms">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <header class="page-head">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> / <span>Rooms &amp; Suites</span></nav>
+        <h1>Rooms &amp; Suites</h1>
+        <p>Find the right room for your stay. Set your dates to see what is available.</p>
+      </div>
+    </header>
+
+    <section class="section" aria-labelledby="listing-title">
+      <div class="container">
+        <h2 id="listing-title" class="visually-hidden">Room listing</h2>
+
+        <form class="toolbar" id="filter-form" aria-label="Filter rooms" onsubmit="return false;">
+          <div class="toolbar__group">
+            <div class="field">
+              <label for="filter-checkin">Check-in</label>
+              <input class="input" type="date" id="filter-checkin">
+            </div>
+            <div class="field">
+              <label for="filter-checkout">Check-out</label>
+              <input class="input" type="date" id="filter-checkout">
+              <span class="field-error" id="filter-checkout-error" aria-live="polite"></span>
+            </div>
+            <div class="field">
+              <label for="filter-guests">Guests</label>
+              <select class="select" id="filter-guests">
+                <option value="1">1 guest</option>
+                <option value="2">2 guests</option>
+                <option value="3">3 guests</option>
+                <option value="4">4 guests</option>
+              </select>
+            </div>
+            <button class="btn btn--dark" type="button" id="filter-apply">Check availability</button>
+          </div>
+
+          <div class="toolbar__group">
+            <div class="field">
+              <span class="field-label" style="font-size:var(--fs-sm);font-weight:600;color:var(--color-navy-800)" id="type-label">Room type</span>
+              <div class="chip-group" role="group" aria-labelledby="type-label">
+                <button class="chip" type="button" data-type-chip="All" aria-pressed="true">All</button>
+                <button class="chip" type="button" data-type-chip="Standard" aria-pressed="false">Standard</button>
+                <button class="chip" type="button" data-type-chip="Deluxe" aria-pressed="false">Deluxe</button>
+                <button class="chip" type="button" data-type-chip="Suite" aria-pressed="false">Suite</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="price-max">Max price per night: <output id="price-max-out" for="price-max"></output></label>
+              <input type="range" id="price-max" min="0" max="1000" step="5" value="1000" style="accent-color:var(--color-gold-600);width:220px">
+            </div>
+            <div class="field">
+              <label for="sort">Sort by</label>
+              <select class="select" id="sort">
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+              </select>
+            </div>
+            <button class="btn btn--ghost" type="button" id="filter-reset">Reset</button>
+          </div>
+        </form>
+
+        <p class="result-count" id="result-count" aria-live="polite">Loading rooms…</p>
+
+        <div class="grid grid-3" id="rooms-grid">
+          <div class="card card--static"><div class="card__body"><div class="skeleton" style="height:200px"></div></div></div>
+          <div class="card card--static"><div class="card__body"><div class="skeleton" style="height:200px"></div></div></div>
+          <div class="card card--static"><div class="card__body"><div class="skeleton" style="height:200px"></div></div></div>
+        </div>
+
+        <div class="state-box" id="rooms-empty" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <h3>No rooms match your filters</h3>
+          <p>Try a different room type, a higher price limit, or other dates.</p>
+          <button class="btn btn--dark" type="button" onclick="document.getElementById('filter-reset').click()">Clear filters</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

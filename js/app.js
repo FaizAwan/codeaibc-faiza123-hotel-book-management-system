@@ -1,0 +1,1159 @@
+/* ==========================================================
+   CodeAIBC Hotel — Application logic (vanilla JS)
+   Contains: data store (localStorage), availability,
+   pricing, validation, shared layout, and page controllers.
+   ========================================================== */
+(function () {
+  "use strict";
+
+  /* ---------- Config ---------- */
+  const STORAGE_KEY = "codeaibc_hotel_v1";
+  const TAX_RATE = 0.10;
+  const ACTIVE_STATUSES = ["Pending", "Confirmed", "Checked-in"]; // these block dates
+  const ALL_STATUSES = ["Pending", "Confirmed", "Checked-in", "Checked-out", "Cancelled"];
+  const ROOM_TYPES = ["Standard", "Deluxe", "Suite"];
+
+  /* ---------- Seed data ---------- */
+  function seedData() {
+    const today = new Date();
+    const d = (offset) => {
+      const x = new Date(today);
+      x.setDate(x.getDate() + offset);
+      return toISO(x);
+    };
+    return {
+      rooms: [
+        {
+          id: "R101", name: "Classic Standard Room", type: "Standard", rate: 120, capacity: 2, size: 28,
+          status: "active", image: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1200&q=80",
+          description: "A calm, light-filled room with a queen bed, rainfall shower and a sweeping city view. Ideal for solo travellers and couples.",
+          amenities: ["Free Wi-Fi", "Air conditioning", "Smart TV", "Rainfall shower", "Coffee maker", "Safe"]
+        },
+        {
+          id: "R201", name: "Deluxe King Room", type: "Deluxe", rate: 185, capacity: 2, size: 38,
+          status: "active", image: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
+          description: "Spacious deluxe room with a king bed, a reading corner and marble bathroom with a deep soaking tub.",
+          amenities: ["Free Wi-Fi", "King bed", "Soaking tub", "Mini bar", "Work desk", "Breakfast included"]
+        },
+        {
+          id: "R202", name: "Deluxe Twin Room", type: "Deluxe", rate: 175, capacity: 2, size: 36,
+          status: "active", image: "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=80",
+          description: "Two plush twin beds, warm timber accents and a private balcony overlooking the gardens.",
+          amenities: ["Free Wi-Fi", "Twin beds", "Balcony", "Mini bar", "Work desk", "Air conditioning"]
+        },
+        {
+          id: "R301", name: "Premier Ocean Suite", type: "Suite", rate: 340, capacity: 4, size: 64,
+          status: "active", image: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
+          description: "Our signature suite with a separate lounge, panoramic ocean views, butler service and a private terrace.",
+          amenities: ["Living room", "Butler service", "Ocean view", "Private terrace", "Nespresso", "Airport transfer"]
+        },
+        {
+          id: "R302", name: "Royal Garden Suite", type: "Suite", rate: 420, capacity: 4, size: 78,
+          status: "active", image: "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=80",
+          description: "Two bedrooms, a dining area and garden access. Perfect for families and celebrations.",
+          amenities: ["Two bedrooms", "Dining area", "Garden access", "Jacuzzi", "Butler service", "Breakfast included"]
+        }
+      ],
+      bookings: [
+        { id: "HB-AB12CD", roomId: "R201", guestName: "Ayesha Khan", email: "ayesha@example.com", phone: "+92 300 1234567",
+          checkIn: d(2), checkOut: d(5), guests: 2, nights: 3, rate: 185, subtotal: 555, tax: 55.5, total: 610.5,
+          status: "Confirmed", requests: "Late check-in please", createdAt: new Date().toISOString() },
+        { id: "HB-EF34GH", roomId: "R301", guestName: "Daniel Smith", email: "daniel@example.com", phone: "+1 415 5550199",
+          checkIn: d(-1), checkOut: d(3), guests: 3, nights: 4, rate: 340, subtotal: 1360, tax: 136, total: 1496,
+          status: "Checked-in", requests: "Extra pillows", createdAt: new Date().toISOString() },
+        { id: "HB-IJ56KL", roomId: "R101", guestName: "Maria Lopez", email: "maria@example.com", phone: "+34 612 345678",
+          checkIn: d(7), checkOut: d(9), guests: 1, nights: 2, rate: 120, subtotal: 240, tax: 24, total: 264,
+          status: "Pending", requests: "", createdAt: new Date().toISOString() },
+        { id: "HB-MN78OP", roomId: "R302", guestName: "Hassan Ali", email: "hassan@example.com", phone: "+971 50 1234567",
+          checkIn: d(-6), checkOut: d(-3), guests: 4, nights: 3, rate: 420, subtotal: 1260, tax: 126, total: 1386,
+          status: "Checked-out", requests: "Anniversary setup", createdAt: new Date().toISOString() }
+      ]
+    };
+  }
+
+  /* ---------- Store (localStorage) ---------- */
+  const Store = {
+    load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const seed = seedData();
+          this.save(seed);
+          return seed;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.rooms) || !Array.isArray(parsed.bookings)) throw new Error("bad data");
+        return parsed;
+      } catch (err) {
+        console.warn("Store reset due to corrupt data:", err);
+        const seed = seedData();
+        this.save(seed);
+        return seed;
+      }
+    },
+    save(data) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+      catch (err) { console.error("Could not save data", err); }
+    },
+    reset() {
+      const seed = seedData();
+      this.save(seed);
+      return seed;
+    }
+  };
+
+  /* ---------- Date & money helpers ---------- */
+  function toISO(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${dd}`;
+  }
+  function parseISO(str) {
+    const [y, m, d] = String(str).split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function todayISO() { return toISO(new Date()); }
+  function addDaysISO(str, n) {
+    const d = parseISO(str);
+    d.setDate(d.getDate() + n);
+    return toISO(d);
+  }
+  function nightsBetween(checkIn, checkOut) {
+    const ms = parseISO(checkOut) - parseISO(checkIn);
+    return Math.round(ms / 86400000);
+  }
+  function formatDate(str) {
+    if (!str) return "—";
+    return parseISO(str).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  }
+  function money(n) {
+    return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function escapeHTML(str) {
+    return String(str ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+  function generateRef(existing) {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let ref;
+    do {
+      ref = "HB-";
+      for (let i = 0; i < 6; i++) ref += chars[Math.floor(Math.random() * chars.length)];
+    } while (existing.some((b) => b.id === ref));
+    return ref;
+  }
+  function uid(prefix) {
+    return prefix + Math.random().toString(36).slice(2, 7).toUpperCase();
+  }
+
+  /* ---------- Business logic ---------- */
+  const Pricing = {
+    calc(rate, nights) {
+      const subtotal = Math.round(rate * nights * 100) / 100;
+      const tax = Math.round(subtotal * TAX_RATE * 100) / 100;
+      return { subtotal, tax, total: Math.round((subtotal + tax) * 100) / 100 };
+    }
+  };
+
+  function datesOverlap(aIn, aOut, bIn, bOut) {
+    // Two stays overlap if they share at least one night.
+    return aIn < bOut && bIn < aOut;
+  }
+
+  function isRoomAvailable(data, roomId, checkIn, checkOut, ignoreBookingId) {
+    return !data.bookings.some((b) =>
+      b.roomId === roomId &&
+      b.id !== ignoreBookingId &&
+      ACTIVE_STATUSES.includes(b.status) &&
+      datesOverlap(checkIn, checkOut, b.checkIn, b.checkOut)
+    );
+  }
+
+  function availableRooms(data, checkIn, checkOut, guests) {
+    return data.rooms.filter((r) =>
+      r.status === "active" &&
+      (!guests || r.capacity >= guests) &&
+      isRoomAvailable(data, r.id, checkIn, checkOut)
+    );
+  }
+
+  function validateEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()); }
+  function validatePhone(v) {
+    const s = v.trim();
+    return /^\+?[0-9\s()-]{7,20}$/.test(s) && (s.replace(/\D/g, "").length >= 7);
+  }
+
+  /* ---------- Shared layout (header / footer) ---------- */
+  const NAV = [
+    { href: "index.html", label: "Home", key: "index" },
+    { href: "rooms.html", label: "Rooms", key: "rooms" },
+    { href: "contact.html", label: "Contact", key: "contact" }
+  ];
+  const ICONS = {
+    menu: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+    close: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>'
+  };
+
+  function pageKey() {
+    const file = (location.pathname.split("/").pop() || "index.html").replace(".html", "");
+    return file === "" ? "index" : file;
+  }
+
+  function renderHeader() {
+    const host = document.getElementById("site-header");
+    if (!host) return;
+    const current = pageKey();
+    const links = NAV.map((n) => {
+      const isCurrent = n.key === current || (current === "room" && n.key === "rooms") || (current === "book" && n.key === "rooms");
+      return `<li><a href="${n.href}"${isCurrent ? ' aria-current="page"' : ""}>${n.label}</a></li>`;
+    }).join("");
+    host.innerHTML = `
+      <header class="site-header">
+        <div class="container nav">
+          <a class="brand" href="index.html" aria-label="Azure Crest Hotel — home">
+            <span class="brand__mark" aria-hidden="true">A</span>Azure Crest
+          </a>
+          <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu">${ICONS.menu}</button>
+          <nav aria-label="Primary">
+            <ul class="nav__links" id="primary-nav">
+              ${links}
+              <li class="nav__cta"><a class="btn btn--primary btn--sm" href="rooms.html">Book Now</a></li>
+            </ul>
+          </nav>
+        </div>
+      </header>`;
+    const toggle = host.querySelector(".nav__toggle");
+    const menu = host.querySelector("#primary-nav");
+    const setOpen = (open) => {
+      menu.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      toggle.innerHTML = open ? ICONS.close : ICONS.menu;
+    };
+    toggle.addEventListener("click", () => setOpen(!menu.classList.contains("is-open")));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && menu.classList.contains("is-open")) { setOpen(false); toggle.focus(); }
+    });
+    menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+  }
+
+  function renderFooter() {
+    const host = document.getElementById("site-footer");
+    if (!host) return;
+    host.innerHTML = `
+      <footer class="site-footer">
+        <div class="container">
+          <div class="footer-grid">
+            <div>
+              <h3>Azure Crest Hotel</h3>
+              <p>Refined rooms, attentive service and unforgettable views in the heart of the city.</p>
+            </div>
+            <div>
+              <h3>Explore</h3>
+              <ul>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="rooms.html">Rooms &amp; Suites</a></li>
+                <li><a href="contact.html">Contact</a></li>
+              </ul>
+            </div>
+            <div>
+              <h3>Guests</h3>
+              <ul>
+                <li><a href="confirmation.html">Find a booking</a></li>
+                <li><a href="contact.html#policies">Policies</a></li>
+              </ul>
+            </div>
+            <div>
+              <h3>Reach us</h3>
+              <ul>
+                <li><a href="tel:+15550100">+1 (555) 010-0100</a></li>
+                <li><a href="mailto:stay@azurecrest.example">stay@azurecrest.example</a></li>
+              </ul>
+            </div>
+          </div>
+          <div class="footer-bottom">
+            <span>&copy; <span id="year"></span> Azure Crest Hotel. All rights reserved.</span>
+            <span><a href="admin.html">Staff login</a></span>
+          </div>
+        </div>
+      </footer>`;
+    const y = host.querySelector("#year");
+    if (y) y.textContent = new Date().getFullYear();
+  }
+
+  /* ---------- Small UI helpers ---------- */
+  function toast(message, type) {
+    let stack = document.querySelector(".toast-stack");
+    if (!stack) {
+      stack = document.createElement("div");
+      stack.className = "toast-stack";
+      stack.setAttribute("role", "status");
+      stack.setAttribute("aria-live", "polite");
+      document.body.appendChild(stack);
+    }
+    const el = document.createElement("div");
+    el.className = "toast toast--" + (type || "success");
+    el.textContent = message;
+    stack.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+  function setFieldError(input, message) {
+    const err = document.getElementById(input.id + "-error");
+    if (message) {
+      input.setAttribute("aria-invalid", "true");
+      if (err) err.textContent = message;
+    } else {
+      input.removeAttribute("aria-invalid");
+      if (err) err.textContent = "";
+    }
+    return !message;
+  }
+  function getQuery(key) { return new URLSearchParams(location.search).get(key); }
+  function roomImageAlt(room) { return `${room.name} — ${room.type} room at Azure Crest Hotel`; }
+  function roomCard(room, opts = {}) {
+    const href = `room.html?id=${encodeURIComponent(room.id)}`;
+    const avail = opts.statusBadge || "";
+    return `
+      <article class="card">
+        <a class="card__media" href="${href}" tabindex="-1" aria-hidden="true">
+          <img src="${escapeHTML(room.image)}" alt="${escapeHTML(roomImageAlt(room))}" width="1200" height="900" loading="lazy" decoding="async">
+          ${avail ? `<span class="card__tag">${avail}</span>` : ""}
+        </a>
+        <div class="card__body">
+          <span class="eyebrow">${escapeHTML(room.type)}</span>
+          <h3><a href="${href}" style="color:inherit;text-decoration:none">${escapeHTML(room.name)}</a></h3>
+          <p>${escapeHTML(room.description)}</p>
+          <div class="card__foot">
+            <span class="price">${money(room.rate)} <small>/ night</small></span>
+            <a class="btn btn--outline btn--sm" href="${href}">View &amp; book</a>
+          </div>
+        </div>
+      </article>`;
+  }
+  function statusBadge(status) {
+    const cls = "badge badge--" + status.toLowerCase().replace(/\s+/g, "-");
+    return `<span class="${cls}">${escapeHTML(status)}</span>`;
+  }
+
+  /* ---------- Schema.org ---------- */
+  function injectJSONLD(obj) {
+    const s = document.createElement("script");
+    s.type = "application/ld+json";
+    s.textContent = JSON.stringify(obj);
+    document.head.appendChild(s);
+  }
+
+  /* ---------- Page: Home ---------- */
+  function initHome() {
+    const data = Store.load();
+    const form = document.getElementById("search-form");
+    const checkIn = document.getElementById("search-checkin");
+    const checkOut = document.getElementById("search-checkout");
+    const guests = document.getElementById("search-guests");
+    const min = todayISO();
+    checkIn.min = min;
+    checkIn.value = addDaysISO(min, 1);
+    checkOut.min = addDaysISO(min, 2);
+    checkOut.value = addDaysISO(min, 3);
+
+    checkIn.addEventListener("change", () => {
+      checkOut.min = addDaysISO(checkIn.value, 1);
+      if (checkOut.value <= checkIn.value) checkOut.value = addDaysISO(checkIn.value, 1);
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!checkIn.value || !checkOut.value || checkOut.value <= checkIn.value) {
+        setFieldError(checkOut, checkOut.value && checkOut.value <= checkIn.value ? "Check-out must be after check-in." : "");
+        toast("Please choose valid dates.", "error");
+        return;
+      }
+      const params = new URLSearchParams({ checkin: checkIn.value, checkout: checkOut.value, guests: guests.value });
+      location.href = "rooms.html?" + params.toString();
+    });
+
+    const featured = document.getElementById("featured-rooms");
+    featured.innerHTML = data.rooms.slice(0, 3).map((r) => roomCard(r)).join("");
+
+    injectJSONLD({
+      "@context": "https://schema.org",
+      "@type": "Hotel",
+      "name": "Azure Crest Hotel",
+      "description": "Boutique city hotel offering standard rooms, deluxe rooms and premier suites with online booking.",
+      "url": "https://example.com/",
+      "telephone": "+1-555-010-0100",
+      "email": "stay@azurecrest.example",
+      "address": { "@type": "PostalAddress", "streetAddress": "12 Harbour Avenue", "addressLocality": "Metro City", "addressCountry": "US" },
+      "starRating": { "@type": "Rating", "ratingValue": "5" },
+      "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.8", "reviewCount": "312" },
+      "amenityFeature": ["Free Wi-Fi", "Breakfast included", "Butler service", "Airport transfer"].map((a) => ({ "@type": "LocationFeatureSpecification", "name": a, "value": true }))
+    });
+  }
+
+  /* ---------- Page: Rooms listing ---------- */
+  function initRooms() {
+    const data = Store.load();
+    const grid = document.getElementById("rooms-grid");
+    const count = document.getElementById("result-count");
+    const typeChips = document.querySelectorAll("[data-type-chip]");
+    const sortSel = document.getElementById("sort");
+    const priceMax = document.getElementById("price-max");
+    const priceOut = document.getElementById("price-max-out");
+    const ciInput = document.getElementById("filter-checkin");
+    const coInput = document.getElementById("filter-checkout");
+    const guestsInput = document.getElementById("filter-guests");
+    const availBtn = document.getElementById("filter-apply");
+    const resetBtn = document.getElementById("filter-reset");
+    const emptyBox = document.getElementById("rooms-empty");
+
+    const maxRate = Math.max(...data.rooms.map((r) => r.rate));
+    priceMax.max = maxRate;
+    priceMax.value = maxRate;
+    priceOut.textContent = money(maxRate);
+
+    const min = todayISO();
+    ciInput.min = min;
+    const qIn = getQuery("checkin"), qOut = getQuery("checkout"), qG = getQuery("guests");
+    ciInput.value = qIn || addDaysISO(min, 1);
+    coInput.value = qOut || addDaysISO(min, 3);
+    guestsInput.value = qG || "1";
+
+    const state = { type: "All", maxPrice: maxRate, sort: "featured" };
+
+    function render() {
+      const hasDates = ciInput.value && coInput.value && coInput.value > ciInput.value;
+      const g = parseInt(guestsInput.value, 10) || 1;
+      let list = data.rooms.filter((r) => r.status === "active");
+      if (state.type !== "All") list = list.filter((r) => r.type === state.type);
+      list = list.filter((r) => r.rate <= state.maxPrice && r.capacity >= g);
+      if (hasDates) list = list.filter((r) => isRoomAvailable(data, r.id, ciInput.value, coInput.value));
+
+      if (state.sort === "price-asc") list.sort((a, b) => a.rate - b.rate);
+      if (state.sort === "price-desc") list.sort((a, b) => b.rate - a.rate);
+
+      const dateText = hasDates ? ` for ${formatDate(ciInput.value)} – ${formatDate(coInput.value)}` : "";
+      count.textContent = `${list.length} room${list.length === 1 ? "" : "s"} found${dateText}`;
+
+      if (!list.length) {
+        grid.innerHTML = "";
+        emptyBox.hidden = false;
+        return;
+      }
+      emptyBox.hidden = true;
+      grid.innerHTML = list.map((r) => {
+        const badge = hasDates ? `<span class="badge badge--available">Available</span>` : "";
+        return roomCard(r, { statusBadge: badge });
+      }).join("");
+    }
+
+    typeChips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        typeChips.forEach((c) => c.setAttribute("aria-pressed", "false"));
+        chip.setAttribute("aria-pressed", "true");
+        state.type = chip.dataset.typeChip;
+        render();
+      });
+    });
+    priceMax.addEventListener("input", () => {
+      state.maxPrice = Number(priceMax.value);
+      priceOut.textContent = money(state.maxPrice);
+      render();
+    });
+    sortSel.addEventListener("change", () => { state.sort = sortSel.value; render(); });
+
+    availBtn.addEventListener("click", () => {
+      const okIn = ciInput.value && coInput.value && coInput.value > ciInput.value;
+      setFieldError(coInput, okIn ? "" : "Check-out must be after check-in.");
+      if (!okIn) { toast("Please choose valid dates.", "error"); return; }
+      render();
+    });
+    resetBtn.addEventListener("click", () => {
+      typeChips.forEach((c) => c.setAttribute("aria-pressed", c.dataset.typeChip === "All" ? "true" : "false"));
+      state.type = "All";
+      state.maxPrice = maxRate; priceMax.value = maxRate; priceOut.textContent = money(maxRate);
+      state.sort = "featured"; sortSel.value = "featured";
+      ciInput.value = addDaysISO(min, 1); coInput.value = addDaysISO(min, 3); guestsInput.value = "1";
+      render();
+    });
+
+    render();
+  }
+
+  /* ---------- Page: Room details ---------- */
+  function initRoom() {
+    const data = Store.load();
+    const id = getQuery("id");
+    const room = data.rooms.find((r) => r.id === id && r.status === "active");
+    const root = document.getElementById("room-root");
+    if (!room) {
+      root.innerHTML = `<div class="state-box"><h3>Room not found</h3><p>This room may have been removed.</p><a class="btn btn--dark" href="rooms.html">Back to all rooms</a></div>`;
+      return;
+    }
+    document.title = `${room.name} | Azure Crest Hotel`;
+    setMeta("description", `${room.name}: ${room.description.slice(0, 150)}`);
+    setMeta("og:title", room.name, "property");
+    setMeta("og:image", room.image, "property");
+    setCanonical(`room.html?id=${room.id}`);
+    document.getElementById("crumb-current").textContent = room.name;
+    document.getElementById("room-title").textContent = room.name;
+    document.getElementById("room-type").textContent = room.type;
+    document.getElementById("room-desc").textContent = room.description;
+    document.getElementById("room-rate").textContent = money(room.rate);
+    document.getElementById("room-capacity").textContent = room.capacity + " guests";
+    document.getElementById("room-size").textContent = room.size + " m²";
+    document.getElementById("room-amenities").innerHTML = room.amenities.map((a) =>
+      `<li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>${escapeHTML(a)}</li>`
+    ).join("");
+    const main = document.getElementById("room-main-img");
+    main.src = room.image; main.alt = roomImageAlt(room);
+    document.querySelectorAll("[data-gallery-extra]").forEach((img, i) => {
+      img.alt = `${room.name} view ${i + 2}`;
+    });
+
+    const ci = document.getElementById("widget-checkin");
+    const co = document.getElementById("widget-checkout");
+    const gs = document.getElementById("widget-guests");
+    const min = todayISO();
+    ci.min = min;
+    ci.value = getQuery("checkin") || addDaysISO(min, 1);
+    co.value = getQuery("checkout") || addDaysISO(min, 3);
+    gs.max = room.capacity;
+    gs.value = Math.min(parseInt(getQuery("guests") || "2", 10), room.capacity);
+    ci.addEventListener("change", () => { co.min = addDaysISO(ci.value, 1); if (co.value <= ci.value) co.value = addDaysISO(ci.value, 1); updateWidget(); });
+    co.addEventListener("change", updateWidget);
+    gs.addEventListener("change", updateWidget);
+
+    const note = document.getElementById("widget-note");
+    const bookLink = document.getElementById("widget-book");
+
+    function updateWidget() {
+      const nights = nightsBetween(ci.value, co.value);
+      if (nights < 1) {
+        note.textContent = "Check-out must be after check-in.";
+        note.className = "form-alert form-alert--error";
+        bookLink.setAttribute("aria-disabled", "true");
+        bookLink.removeAttribute("href");
+        return;
+      }
+      const available = isRoomAvailable(Store.load(), room.id, ci.value, co.value);
+      const p = Pricing.calc(room.rate, nights);
+      document.getElementById("widget-nights").textContent = `${nights} night${nights > 1 ? "s" : ""}`;
+      document.getElementById("widget-subtotal").textContent = money(p.subtotal);
+      document.getElementById("widget-tax").textContent = money(p.tax);
+      document.getElementById("widget-total").textContent = money(p.total);
+      if (available) {
+        note.textContent = "Great news — this room is available for your dates.";
+        note.className = "form-alert form-alert--success";
+        bookLink.removeAttribute("aria-disabled");
+        bookLink.href = `book.html?room=${encodeURIComponent(room.id)}&checkin=${ci.value}&checkout=${co.value}&guests=${gs.value}`;
+      } else {
+        note.textContent = "Sorry, this room is booked for these dates. Please try other dates.";
+        note.className = "form-alert form-alert--error";
+        bookLink.setAttribute("aria-disabled", "true");
+        bookLink.removeAttribute("href");
+      }
+    }
+    updateWidget();
+
+    // Related rooms
+    const related = data.rooms.filter((r) => r.id !== room.id && r.status === "active").slice(0, 3);
+    document.getElementById("related-rooms").innerHTML = related.map((r) => roomCard(r)).join("");
+
+    injectJSONLD({
+      "@context": "https://schema.org",
+      "@type": "HotelRoom",
+      "name": room.name,
+      "description": room.description,
+      "image": room.image,
+      "bed": room.type === "Standard" ? "1 queen bed" : "1 king bed",
+      "occupancy": { "@type": "QuantitativeValue", "maxValue": room.capacity },
+      "floorSize": { "@type": "QuantitativeValue", "value": room.size, "unitCode": "MTK" },
+      "offers": { "@type": "Offer", "price": room.rate, "priceCurrency": "USD", "availability": "https://schema.org/InStock" }
+    });
+  }
+
+  /* ---------- Page: Booking form ---------- */
+  function initBook() {
+    const data = Store.load();
+    const roomId = getQuery("room");
+    const room = data.rooms.find((r) => r.id === roomId && r.status === "active");
+    const form = document.getElementById("book-form");
+    const summaryBox = document.getElementById("book-summary");
+    if (!room) {
+      document.getElementById("book-root").innerHTML = `<div class="state-box"><h3>Choose a room first</h3><p>Pick a room and dates to start your booking.</p><a class="btn btn--dark" href="rooms.html">Browse rooms</a></div>`;
+      return;
+    }
+    document.getElementById("book-room-name").textContent = room.name;
+    document.getElementById("book-room-type").textContent = room.type;
+
+    const ci = document.getElementById("book-checkin");
+    const co = document.getElementById("book-checkout");
+    const gs = document.getElementById("book-guests");
+    const min = todayISO();
+    ci.min = min;
+    ci.value = getQuery("checkin") || addDaysISO(min, 1);
+    co.value = getQuery("checkout") || addDaysISO(min, 3);
+    gs.max = room.capacity;
+    gs.value = Math.min(parseInt(getQuery("guests") || "2", 10), room.capacity);
+    co.min = addDaysISO(ci.value, 1);
+
+    function renderSummary() {
+      const nights = nightsBetween(ci.value, co.value);
+      if (nights < 1) {
+        summaryBox.innerHTML = `<p class="muted">Select valid dates to see the price.</p>`;
+        return null;
+      }
+      const p = Pricing.calc(room.rate, nights);
+      summaryBox.innerHTML = `
+        <div class="summary__row"><span>${money(room.rate)} × ${nights} night${nights > 1 ? "s" : ""}</span><span>${money(p.subtotal)}</span></div>
+        <div class="summary__row"><span>Taxes (${TAX_RATE * 100}%)</span><span>${money(p.tax)}</span></div>
+        <div class="summary__row summary__row--total"><span>Total</span><span>${money(p.total)}</span></div>
+        <p class="summary__note">${formatDate(ci.value)} → ${formatDate(co.value)} · ${gs.value} guest(s)</p>`;
+      return { nights, ...p };
+    }
+
+    ci.addEventListener("change", () => { co.min = addDaysISO(ci.value, 1); if (co.value <= ci.value) co.value = addDaysISO(ci.value, 1); renderSummary(); });
+    co.addEventListener("change", renderSummary);
+    gs.addEventListener("change", renderSummary);
+    renderSummary();
+
+    const fields = {
+      name: { el: document.getElementById("guest-name"), check: (v) => v.trim().length >= 2 ? "" : "Please enter your full name (at least 2 characters)." },
+      email: { el: document.getElementById("guest-email"), check: (v) => !v.trim() ? "Email is required." : (validateEmail(v) ? "" : "Please enter a valid email address.") },
+      phone: { el: document.getElementById("guest-phone"), check: (v) => !v.trim() ? "Phone number is required." : (validatePhone(v) ? "" : "Please enter a valid phone number (7–20 digits).") }
+    };
+    Object.values(fields).forEach(({ el, check }) => {
+      el.addEventListener("blur", () => setFieldError(el, check(el.value)));
+      el.addEventListener("input", () => { if (el.getAttribute("aria-invalid") === "true") setFieldError(el, check(el.value)); });
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const alertBox = document.getElementById("book-alert");
+      alertBox.hidden = true;
+      let ok = true;
+      let firstBad = null;
+      Object.values(fields).forEach(({ el, check }) => {
+        const valid = setFieldError(el, check(el.value));
+        if (!valid && !firstBad) firstBad = el;
+        ok = ok && valid;
+      });
+
+      // Dates
+      const dateErr = (co.value <= ci.value) ? "Check-out must be after check-in." : "";
+      setFieldError(co, dateErr);
+      if (dateErr) { ok = false; firstBad = firstBad || co; }
+
+      // Consent
+      const terms = document.getElementById("guest-terms");
+      const termsErr = terms.checked ? "" : "Please accept the booking policy.";
+      document.getElementById("terms-error").textContent = termsErr;
+      if (termsErr) { ok = false; firstBad = firstBad || terms; }
+
+      if (!ok) {
+        alertBox.className = "form-alert form-alert--error";
+        alertBox.textContent = "Please fix the highlighted fields.";
+        alertBox.hidden = false;
+        firstBad && firstBad.focus();
+        return;
+      }
+
+      // Fresh availability check before saving (prevents race/double booking)
+      const latest = Store.load();
+      if (!isRoomAvailable(latest, room.id, ci.value, co.value)) {
+        alertBox.className = "form-alert form-alert--error";
+        alertBox.textContent = "Sorry, this room was just booked for those dates. Please choose different dates.";
+        alertBox.hidden = false;
+        return;
+      }
+
+      const btn = document.getElementById("book-submit");
+      btn.classList.add("is-loading");
+      btn.disabled = true;
+
+      setTimeout(() => { // simulate processing
+        const p = Pricing.calc(room.rate, nightsBetween(ci.value, co.value));
+        const booking = {
+          id: generateRef(latest.bookings),
+          roomId: room.id,
+          guestName: document.getElementById("guest-name").value.trim(),
+          email: document.getElementById("guest-email").value.trim(),
+          phone: document.getElementById("guest-phone").value.trim(),
+          checkIn: ci.value,
+          checkOut: co.value,
+          guests: parseInt(gs.value, 10),
+          nights: nightsBetween(ci.value, co.value),
+          rate: room.rate,
+          subtotal: p.subtotal,
+          tax: p.tax,
+          total: p.total,
+          status: "Pending",
+          requests: document.getElementById("guest-requests").value.trim(),
+          createdAt: new Date().toISOString()
+        };
+        latest.bookings.push(booking);
+        Store.save(latest);
+        location.href = `confirmation.html?ref=${encodeURIComponent(booking.id)}`;
+      }, 500);
+    });
+  }
+
+  /* ---------- Page: Confirmation ---------- */
+  function initConfirmation() {
+    const root = document.getElementById("confirm-root");
+    const ref = getQuery("ref");
+    const data = Store.load();
+    const booking = ref ? data.bookings.find((b) => b.id === ref) : null;
+    if (!booking) {
+      root.innerHTML = `
+        <div class="state-box">
+          <h3>Booking not found</h3>
+          <p>Please check your reference ID, or make a new booking.</p>
+          <a class="btn btn--dark" href="rooms.html">Browse rooms</a>
+        </div>`;
+      return;
+    }
+    const room = data.rooms.find((r) => r.id === booking.roomId);
+    document.title = `Booking ${booking.id} confirmed | Azure Crest Hotel`;
+    setMeta("robots", "noindex,nofollow");
+    root.innerHTML = `
+      <div class="confirm">
+        <div class="confirm__icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h1>Thank you, ${escapeHTML(booking.guestName.split(" ")[0])}!</h1>
+        <p class="lead">Your stay request is received. A confirmation has been sent to <strong>${escapeHTML(booking.email)}</strong>.</p>
+        <p class="muted">Booking reference</p>
+        <div class="ref-box" aria-label="Booking reference ${escapeHTML(booking.id)}">${escapeHTML(booking.id)}</div>
+        <div class="panel" style="text-align:left">
+          <ul class="spec-list">
+            <li><span>Room</span><span>${escapeHTML(room ? room.name : booking.roomId)}</span></li>
+            <li><span>Check-in</span><span>${formatDate(booking.checkIn)}</span></li>
+            <li><span>Check-out</span><span>${formatDate(booking.checkOut)}</span></li>
+            <li><span>Nights &amp; guests</span><span>${booking.nights} night(s) · ${booking.guests} guest(s)</span></li>
+            <li><span>Status</span><span>${statusBadge(booking.status)}</span></li>
+            <li><span>Total paid at hotel (incl. tax)</span><span><strong>${money(booking.total)}</strong></span></li>
+          </ul>
+        </div>
+        <div class="confirm__actions no-print">
+          <button class="btn btn--dark" type="button" id="print-btn">Print confirmation</button>
+          <a class="btn btn--outline" href="index.html">Back to home</a>
+        </div>
+      </div>`;
+    document.getElementById("print-btn").addEventListener("click", () => window.print());
+  }
+
+  /* ---------- Page: Contact ---------- */
+  function initContact() {
+    const form = document.getElementById("contact-form");
+    const fields = {
+      name: { el: document.getElementById("c-name"), check: (v) => v.trim().length >= 2 ? "" : "Please enter your name." },
+      email: { el: document.getElementById("c-email"), check: (v) => validateEmail(v) ? "" : "Please enter a valid email address." },
+      message: { el: document.getElementById("c-message"), check: (v) => v.trim().length >= 10 ? "" : "Message should be at least 10 characters." }
+    };
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      let ok = true, first = null;
+      Object.values(fields).forEach(({ el, check }) => {
+        const v = setFieldError(el, check(el.value));
+        if (!v && !first) first = el;
+        ok = ok && v;
+      });
+      const alertBox = document.getElementById("contact-alert");
+      if (!ok) {
+        alertBox.className = "form-alert form-alert--error";
+        alertBox.textContent = "Please correct the highlighted fields.";
+        alertBox.hidden = false;
+        first && first.focus();
+        return;
+      }
+      const btn = document.getElementById("contact-submit");
+      btn.classList.add("is-loading"); btn.disabled = true;
+      setTimeout(() => {
+        form.reset();
+        btn.classList.remove("is-loading"); btn.disabled = false;
+        alertBox.className = "form-alert form-alert--success";
+        alertBox.textContent = "Thank you — our team will reply within one business day.";
+        alertBox.hidden = false;
+      }, 400);
+    });
+  }
+
+  /* ---------- Page: Admin ---------- */
+  function initAdmin() {
+    let data = Store.load();
+    const save = () => Store.save(data);
+
+    const stats = {
+      total: document.getElementById("stat-total"),
+      occ: document.getElementById("stat-occ"),
+      occBar: document.getElementById("stat-occ-bar"),
+      rev: document.getElementById("stat-rev"),
+      pending: document.getElementById("stat-pending")
+    };
+    const tbody = document.getElementById("bookings-body");
+    const search = document.getElementById("booking-search");
+    const statusFilter = document.getElementById("booking-status-filter");
+    const roomsBody = document.getElementById("rooms-body");
+
+    // Sidebar (mobile)
+    const sidebar = document.getElementById("admin-sidebar");
+    const backdrop = document.getElementById("admin-backdrop");
+    const menuBtn = document.getElementById("admin-menu-btn");
+    const setSidebar = (open) => {
+      sidebar.classList.toggle("is-open", open);
+      backdrop.classList.toggle("is-open", open);
+      menuBtn.setAttribute("aria-expanded", String(open));
+    };
+    menuBtn.addEventListener("click", () => setSidebar(!sidebar.classList.contains("is-open")));
+    backdrop.addEventListener("click", () => setSidebar(false));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setSidebar(false); });
+
+    // Stats
+    function renderStats() {
+      const today = todayISO();
+      const activeRooms = data.rooms.filter((r) => r.status === "active").length || 1;
+      const occupiedTonight = data.bookings.filter((b) =>
+        ["Confirmed", "Checked-in"].includes(b.status) && b.checkIn <= today && b.checkOut > today
+      ).length;
+      const occPct = Math.min(100, Math.round((occupiedTonight / activeRooms) * 100));
+      const revenue = data.bookings
+        .filter((b) => b.status !== "Cancelled")
+        .reduce((sum, b) => sum + b.total, 0);
+      const pending = data.bookings.filter((b) => b.status === "Pending").length;
+
+      stats.total.textContent = data.bookings.length;
+      stats.occ.textContent = occPct + "%";
+      stats.occBar.style.width = occPct + "%";
+      stats.rev.textContent = money(revenue);
+      stats.pending.textContent = pending;
+
+      // Room type breakdown
+      const breakdown = document.getElementById("type-breakdown");
+      breakdown.innerHTML = ROOM_TYPES.map((t) => {
+        const count = data.bookings.filter((b) => {
+          const r = data.rooms.find((x) => x.id === b.roomId);
+          return r && r.type === t && b.status !== "Cancelled";
+        }).length;
+        const max = Math.max(1, ...ROOM_TYPES.map((tt) => data.bookings.filter((b) => {
+          const r = data.rooms.find((x) => x.id === b.roomId);
+          return r && r.type === tt && b.status !== "Cancelled";
+        }).length));
+        return `<div class="bar-row"><span>${t}</span><div class="bar"><span style="width:${(count / max) * 100}%"></span></div><strong>${count}</strong></div>`;
+      }).join("");
+    }
+
+    // Bookings
+    function renderBookings() {
+      const q = search.value.trim().toLowerCase();
+      const sf = statusFilter.value;
+      let list = [...data.bookings].sort((a, b) => (a.checkIn < b.checkIn ? -1 : 1));
+      if (sf !== "All") list = list.filter((b) => b.status === sf);
+      if (q) list = list.filter((b) => (b.id + b.guestName + b.email).toLowerCase().includes(q));
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No bookings match your filters.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map((b) => {
+        const room = data.rooms.find((r) => r.id === b.roomId);
+        const options = ALL_STATUSES.map((s) => `<option value="${s}"${s === b.status ? " selected" : ""}>${s}</option>`).join("");
+        const cancelDisabled = b.status === "Cancelled" || b.status === "Checked-out";
+        return `
+          <tr data-id="${escapeHTML(b.id)}">
+            <td data-label="Reference"><strong>${escapeHTML(b.id)}</strong></td>
+            <td data-label="Guest"><div>${escapeHTML(b.guestName)}</div><small class="muted">${escapeHTML(b.email)}</small></td>
+            <td data-label="Room">${escapeHTML(room ? room.name : b.roomId)}</td>
+            <td data-label="Dates">${formatDate(b.checkIn)} → ${formatDate(b.checkOut)}<br><small class="muted">${b.nights} night(s)</small></td>
+            <td data-label="Total">${money(b.total)}</td>
+            <td data-label="Status">
+              <label class="visually-hidden" for="st-${escapeHTML(b.id)}">Status for ${escapeHTML(b.id)}</label>
+              <select class="select" id="st-${escapeHTML(b.id)}" data-action="status">${options}</select>
+            </td>
+            <td data-label="Actions" class="row-actions-cell">
+              <div class="row-actions">
+                <button class="btn btn--ghost btn--sm" type="button" data-action="cancel" ${cancelDisabled ? "disabled" : ""}>Cancel</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    tbody.addEventListener("change", (e) => {
+      const sel = e.target.closest('[data-action="status"]');
+      if (!sel) return;
+      const row = sel.closest("tr");
+      const booking = data.bookings.find((b) => b.id === row.dataset.id);
+      if (!booking) return;
+      const newStatus = sel.value;
+      if (ACTIVE_STATUSES.includes(newStatus) && booking.status === "Cancelled") {
+        // Re-activating: make sure dates are still free
+        if (!isRoomAvailable(data, booking.roomId, booking.checkIn, booking.checkOut, booking.id)) {
+          toast("Cannot reactivate: room is now booked for these dates.", "error");
+          sel.value = booking.status;
+          return;
+        }
+      }
+      booking.status = newStatus;
+      save();
+      toast(`Booking ${booking.id} set to ${newStatus}.`);
+      renderAll();
+    });
+
+    tbody.addEventListener("click", (e) => {
+      const btn = e.target.closest('[data-action="cancel"]');
+      if (!btn) return;
+      const row = btn.closest("tr");
+      const booking = data.bookings.find((b) => b.id === row.dataset.id);
+      confirmDialog({
+        title: "Cancel booking?",
+        message: `Cancel booking ${booking.id} for ${booking.guestName}? The room will be released.`,
+        confirmText: "Yes, cancel booking",
+        danger: true
+      }).then((ok) => {
+        if (!ok) return;
+        booking.status = "Cancelled";
+        save();
+        toast(`Booking ${booking.id} cancelled.`);
+        renderAll();
+      });
+    });
+
+    search.addEventListener("input", renderBookings);
+    statusFilter.addEventListener("change", renderBookings);
+
+    // Rooms
+    function renderRooms() {
+      roomsBody.innerHTML = data.rooms.length ? data.rooms.map((r) => `
+        <tr data-id="${escapeHTML(r.id)}">
+          <td data-label="Room"><strong>${escapeHTML(r.name)}</strong><br><small class="muted">${escapeHTML(r.id)}</small></td>
+          <td data-label="Type">${escapeHTML(r.type)}</td>
+          <td data-label="Rate">${money(r.rate)} / night</td>
+          <td data-label="Capacity">${r.capacity} guests</td>
+          <td data-label="Status">${r.status === "active" ? '<span class="badge badge--available">Active</span>' : '<span class="badge badge--cancelled">Hidden</span>'}</td>
+          <td data-label="Actions" class="row-actions-cell">
+            <div class="row-actions">
+              <button class="btn btn--outline btn--sm" type="button" data-action="edit-room">Edit</button>
+              <button class="btn btn--danger btn--sm" type="button" data-action="delete-room">Delete</button>
+            </div>
+          </td>
+        </tr>`).join("") : `<tr class="empty-row"><td colspan="6">No rooms yet. Click "Add room" to create one.</td></tr>`;
+    }
+
+    const roomModal = document.getElementById("room-modal");
+    const roomForm = document.getElementById("room-form");
+    let editingId = null;
+
+    function openRoomModal(room) {
+      editingId = room ? room.id : null;
+      document.getElementById("room-modal-title").textContent = room ? "Edit room" : "Add room";
+      roomForm.reset();
+      roomForm.querySelectorAll(".field-error").forEach((el) => (el.textContent = ""));
+      roomForm.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+      document.getElementById("r-name").value = room ? room.name : "";
+      document.getElementById("r-type").value = room ? room.type : "Standard";
+      document.getElementById("r-rate").value = room ? room.rate : "";
+      document.getElementById("r-capacity").value = room ? room.capacity : 2;
+      document.getElementById("r-size").value = room ? room.size : "";
+      document.getElementById("r-image").value = room ? room.image : "";
+      document.getElementById("r-desc").value = room ? room.description : "";
+      document.getElementById("r-amenities").value = room ? room.amenities.join(", ") : "";
+      document.getElementById("r-status").value = room ? room.status : "active";
+      roomModal.classList.add("is-open");
+      roomModal.setAttribute("aria-hidden", "false");
+      document.getElementById("r-name").focus();
+    }
+    function closeRoomModal() {
+      roomModal.classList.remove("is-open");
+      roomModal.setAttribute("aria-hidden", "true");
+      editingId = null;
+    }
+
+    document.getElementById("add-room-btn").addEventListener("click", () => openRoomModal(null));
+    document.getElementById("room-modal-close").addEventListener("click", closeRoomModal);
+    document.getElementById("room-modal-cancel").addEventListener("click", closeRoomModal);
+    roomModal.addEventListener("click", (e) => { if (e.target === roomModal) closeRoomModal(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && roomModal.classList.contains("is-open")) closeRoomModal(); });
+
+    roomsBody.addEventListener("click", (e) => {
+      const row = e.target.closest("tr[data-id]");
+      if (!row) return;
+      const room = data.rooms.find((r) => r.id === row.dataset.id);
+      if (!room) return;
+      if (e.target.closest('[data-action="edit-room"]')) openRoomModal(room);
+      if (e.target.closest('[data-action="delete-room"]')) {
+        const activeCount = data.bookings.filter((b) => b.roomId === room.id && ACTIVE_STATUSES.includes(b.status)).length;
+        confirmDialog({
+          title: "Delete room?",
+          message: activeCount
+            ? `"${room.name}" has ${activeCount} active booking(s). Deleting it will not remove those bookings. Continue?`
+            : `Permanently delete "${room.name}"? This cannot be undone.`,
+          confirmText: "Delete room",
+          danger: true
+        }).then((ok) => {
+          if (!ok) return;
+          data.rooms = data.rooms.filter((r) => r.id !== room.id);
+          save();
+          toast(`Room "${room.name}" deleted.`);
+          renderAll();
+        });
+      }
+    });
+
+    const roomFields = {
+      name: (v) => v.trim().length >= 3 ? "" : "Name must be at least 3 characters.",
+      rate: (v) => Number(v) > 0 ? "" : "Rate must be a positive number.",
+      size: (v) => Number(v) > 0 ? "" : "Size must be a positive number.",
+      image: (v) => /^https?:\/\/.+/i.test(v.trim()) ? "" : "Please enter a valid image URL (http/https)."
+    };
+    roomForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      let ok = true, first = null;
+      Object.keys(roomFields).forEach((key) => {
+        const el = document.getElementById("r-" + key);
+        const msg = roomFields[key](el.value);
+        const err = document.getElementById("r-" + key + "-error");
+        err.textContent = msg;
+        if (msg) { el.setAttribute("aria-invalid", "true"); ok = false; if (!first) first = el; }
+        else el.removeAttribute("aria-invalid");
+      });
+      if (!ok) { first && first.focus(); return; }
+
+      const payload = {
+        name: document.getElementById("r-name").value.trim(),
+        type: document.getElementById("r-type").value,
+        rate: Number(document.getElementById("r-rate").value),
+        capacity: Number(document.getElementById("r-capacity").value),
+        size: Number(document.getElementById("r-size").value),
+        image: document.getElementById("r-image").value.trim(),
+        description: document.getElementById("r-desc").value.trim(),
+        amenities: document.getElementById("r-amenities").value.split(",").map((s) => s.trim()).filter(Boolean),
+        status: document.getElementById("r-status").value
+      };
+      if (editingId) {
+        Object.assign(data.rooms.find((r) => r.id === editingId), payload);
+        toast("Room updated.");
+      } else {
+        data.rooms.push({ id: uid("R"), ...payload });
+        toast("Room added.");
+      }
+      save();
+      closeRoomModal();
+      renderAll();
+    });
+
+    // Reset demo data
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      confirmDialog({
+        title: "Reset demo data?",
+        message: "This replaces all rooms and bookings with the demo seed data. Your current changes will be lost.",
+        confirmText: "Reset data",
+        danger: true
+      }).then((ok) => {
+        if (!ok) return;
+        data = Store.reset();
+        toast("Demo data restored.");
+        renderAll();
+      });
+    });
+
+    function renderAll() {
+      renderStats();
+      renderBookings();
+      renderRooms();
+    }
+    renderAll();
+  }
+
+  /* ---------- Confirm dialog (reuses modal) ---------- */
+  function confirmDialog({ title, message, confirmText, danger }) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement("div");
+      wrap.className = "modal-backdrop is-open";
+      wrap.innerHTML = `
+        <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="cd-title" aria-describedby="cd-msg">
+          <h2 id="cd-title">${escapeHTML(title)}</h2>
+          <p id="cd-msg" class="muted">${escapeHTML(message)}</p>
+          <div class="modal__actions">
+            <button class="btn btn--outline" type="button" data-cd="no">Keep it</button>
+            <button class="btn ${danger ? "btn--danger" : "btn--primary"}" type="button" data-cd="yes">${escapeHTML(confirmText || "Confirm")}</button>
+          </div>
+        </div>`;
+      document.body.appendChild(wrap);
+      const yes = wrap.querySelector('[data-cd="yes"]');
+      const no = wrap.querySelector('[data-cd="no"]');
+      const previouslyFocused = document.activeElement;
+      const close = (val) => {
+        document.removeEventListener("keydown", onKey);
+        wrap.remove();
+        previouslyFocused && previouslyFocused.focus && previouslyFocused.focus();
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") close(false);
+        if (e.key === "Tab") { // trap focus
+          const focusables = [no, yes];
+          const idx = focusables.indexOf(document.activeElement);
+          e.preventDefault();
+          focusables[(idx + (e.shiftKey ? -1 : 1) + 2) % 2].focus();
+        }
+      };
+      document.addEventListener("keydown", onKey);
+      yes.addEventListener("click", () => close(true));
+      no.addEventListener("click", () => close(false));
+      wrap.addEventListener("click", (e) => { if (e.target === wrap) close(false); });
+      yes.focus();
+    });
+  }
+
+  /* ---------- Meta helpers ---------- */
+  function setMeta(name, content, attr) {
+    attr = attr || "name";
+    let el = document.querySelector(`meta[${attr}="${name}"]`);
+    if (!el) {
+      el = document.createElement("meta");
+      el.setAttribute(attr, name);
+      document.head.appendChild(el);
+    }
+    el.setAttribute("content", content);
+  }
+  function setCanonical(path) {
+    let link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "canonical";
+      document.head.appendChild(link);
+    }
+    // Keep canonical relative to the site root domain when possible
+    link.href = "https://example.com/" + path;
+  }
+
+  /* ---------- Boot ---------- */
+  function boot() {
+    renderHeader();
+    renderFooter();
+    const page = document.body.dataset.page;
+    try {
+      switch (page) {
+        case "home": initHome(); break;
+        case "rooms": initRooms(); break;
+        case "room": initRoom(); break;
+        case "book": initBook(); break;
+        case "confirmation": initConfirmation(); break;
+        case "contact": initContact(); break;
+        case "admin": initAdmin(); break;
+      }
+    } catch (err) {
+      console.error("Page init failed:", err);
+      const root = document.querySelector("main") || document.body;
+      const box = document.createElement("div");
+      box.className = "state-box";
+      box.innerHTML = "<h3>Something went wrong</h3><p>Please refresh the page. If the problem continues, clear this site's data and try again.</p>";
+      root.prepend(box);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", boot);
+})();

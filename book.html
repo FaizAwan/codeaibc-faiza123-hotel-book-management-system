@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Your Stay | Azure Crest Hotel</title>
+  <meta name="description" content="Complete your hotel booking in a few steps. Enter guest details, review your room and live price summary with taxes, then confirm instantly.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://example.com/book.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Book Your Stay | Azure Crest Hotel">
+  <meta property="og:description" content="Fast, secure hotel booking with instant confirmation.">
+  <meta property="og:url" content="https://example.com/book.html">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Book Your Stay | Azure Crest Hotel">
+  <meta name="twitter:description" content="Fast, secure hotel booking with instant confirmation.">
+
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c9a24a'/%3E%3Ctext x='50' y='66' font-size='54' text-anchor='middle' fill='%230b1a2e' font-family='Georgia'%3EA%3C/text%3E%3C/svg%3E">
+</head>
+<body data-page="book">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <header class="page-head">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> / <a href="rooms.html">Rooms</a> / <span>Book</span></nav>
+        <h1>Complete your booking</h1>
+        <p>Almost there — just a few details and you're confirmed.</p>
+      </div>
+    </header>
+
+    <section class="section" id="book-root">
+      <div class="container">
+        <ol class="booking-steps" aria-label="Booking progress">
+          <li><span class="is-active"><span class="dot">1</span>Room &amp; dates</span></li>
+          <li><span class="is-active"><span class="dot">2</span>Guest details</span></li>
+          <li><span><span class="dot">3</span>Confirmation</span></li>
+        </ol>
+
+        <div class="room-layout">
+          <form class="panel" id="book-form" novalidate aria-labelledby="form-title">
+            <h2 id="form-title">Guest details</h2>
+            <div id="book-alert" class="form-alert" role="alert" hidden></div>
+
+            <div class="form-grid" style="margin-top:var(--space-4)">
+              <div class="field span-2">
+                <label for="guest-name">Full name <span aria-hidden="true">*</span></label>
+                <input class="input" id="guest-name" name="name" type="text" autocomplete="name" required aria-describedby="guest-name-error">
+                <span class="field-error" id="guest-name-error" aria-live="polite"></span>
+              </div>
+              <div class="field">
+                <label for="guest-email">Email <span aria-hidden="true">*</span></label>
+                <input class="input" id="guest-email" name="email" type="email" autocomplete="email" required aria-describedby="guest-email-error">
+                <span class="field-error" id="guest-email-error" aria-live="polite"></span>
+              </div>
+              <div class="field">
+                <label for="guest-phone">Phone <span aria-hidden="true">*</span></label>
+                <input class="input" id="guest-phone" name="phone" type="tel" autocomplete="tel" required aria-describedby="guest-phone-error" placeholder="+1 555 0100">
+                <span class="field-error" id="guest-phone-error" aria-live="polite"></span>
+              </div>
+              <div class="field">
+                <label for="book-checkin">Check-in</label>
+                <input class="input" type="date" id="book-checkin" name="checkin" required>
+              </div>
+              <div class="field">
+                <label for="book-checkout">Check-out</label>
+                <input class="input" type="date" id="book-checkout" name="checkout" required aria-describedby="book-checkout-error">
+                <span class="field-error" id="book-checkout-error" aria-live="polite"></span>
+              </div>
+              <div class="field">
+                <label for="book-guests">Guests</label>
+                <select class="select" id="book-guests" name="guests"></select>
+              </div>
+              <div class="field span-2">
+                <label for="guest-requests">Special requests <span class="hint">(optional)</span></label>
+                <textarea class="textarea" id="guest-requests" name="requests" maxlength="500" placeholder="Late arrival, dietary needs, celebration setup…"></textarea>
+              </div>
+              <div class="span-2">
+                <div class="checkbox-row">
+                  <input type="checkbox" id="guest-terms" name="terms" aria-describedby="terms-error">
+                  <label for="guest-terms">I agree to the booking policy: free cancellation up to 48 hours before arrival.</label>
+                </div>
+                <span class="field-error" id="terms-error" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <div style="margin-top:var(--space-6);display:flex;gap:var(--space-3);flex-wrap:wrap;justify-content:flex-end">
+              <a class="btn btn--ghost" href="rooms.html">Back to rooms</a>
+              <button class="btn btn--primary" type="submit" id="book-submit">Confirm booking</button>
+            </div>
+          </form>
+
+          <aside class="booking-widget" aria-labelledby="summary-title">
+            <div class="panel">
+              <h2 id="summary-title" style="font-size:1.2rem">Your reservation</h2>
+              <p style="margin:0"><strong id="book-room-name">Loading room…</strong></p>
+              <p class="muted" id="book-room-type" style="margin-top:var(--space-1)"></p>
+              <div id="book-summary" style="margin-top:var(--space-4)" aria-live="polite"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

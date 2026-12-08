@@ -1,2 +1,5 @@
-# codeaibc-faiza123-hotel-book-management-system
-hotel book management system by faiza
+# hotel book management system
+
+Built by **faiza** with CodeAIBC Studio.
+
+Live website: https://codeaibc.commandercity.org/faiza123/hotel-book-management-system/

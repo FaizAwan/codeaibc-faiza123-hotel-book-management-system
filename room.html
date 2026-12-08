@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Room Details | Azure Crest Hotel</title>
+  <meta name="description" content="View room details, amenities, per-night price and check live availability. Book your deluxe room, standard room or suite at Azure Crest Hotel.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://example.com/room.html">
+
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="Room Details | Azure Crest Hotel">
+  <meta property="og:description" content="Room details, amenities and live booking.">
+  <meta property="og:url" content="https://example.com/room.html">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Room Details | Azure Crest Hotel">
+  <meta name="twitter:description" content="Room details and live availability.">
+
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c9a24a'/%3E%3Ctext x='50' y='66' font-size='54' text-anchor='middle' fill='%230b1a2e' font-family='Georgia'%3EA%3C/text%3E%3C/svg%3E">
+</head>
+<body data-page="room">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="container" id="room-root">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> / <a href="rooms.html">Rooms</a> / <span id="crumb-current">Room</span></nav>
+
+      <div class="room-layout" style="margin-top:var(--space-4)">
+        <div>
+          <div class="gallery" aria-label="Room photo gallery">
+            <img id="room-main-img" src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80" alt="Room interior" width="1200" height="900">
+            <img data-gallery-extra src="https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=800&q=75" alt="" width="800" height="600" loading="lazy">
+            <img data-gallery-extra src="https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=75" alt="" width="800" height="600" loading="lazy">
+          </div>
+
+          <section class="section" style="padding-top:var(--space-8)" aria-labelledby="room-title">
+            <span class="badge badge--confirmed" id="room-type">Room</span>
+            <h1 id="room-title" style="margin-top:var(--space-3)">Loading…</h1>
+            <p class="lead" id="room-desc"></p>
+
+            <div class="panel mt-6">
+              <h2>Room at a glance</h2>
+              <ul class="spec-list">
+                <li><span>Price per night</span><span id="room-rate">—</span></li>
+                <li><span>Capacity</span><span id="room-capacity">—</span></li>
+                <li><span>Room size</span><span id="room-size">—</span></li>
+              </ul>
+            </div>
+
+            <div class="panel mt-6">
+              <h2>Amenities</h2>
+              <ul class="checklist" id="room-amenities"></ul>
+            </div>
+
+            <div class="panel mt-6">
+              <h2>Policies</h2>
+              <p class="muted" style="margin:0">Check-in from 14:00, check-out by 11:00. Free cancellation up to 48 hours before arrival. Please present a valid photo ID at check-in.</p>
+            </div>
+          </section>
+        </div>
+
+        <aside class="booking-widget" aria-labelledby="widget-title">
+          <div class="panel">
+            <span class="eyebrow">Your stay</span>
+            <h2 id="widget-title" style="font-size:1.3rem">Check availability</h2>
+            <p class="muted">Choose dates to confirm this room is free and see your total.</p>
+
+            <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:var(--space-4)">
+              <div class="field">
+                <label for="widget-checkin">Check-in</label>
+                <input class="input" type="date" id="widget-checkin">
+              </div>
+              <div class="field">
+                <label for="widget-checkout">Check-out</label>
+                <input class="input" type="date" id="widget-checkout">
+              </div>
+              <div class="field span-2">
+                <label for="widget-guests">Guests</label>
+                <select class="select" id="widget-guests">
+                  <option value="1">1 guest</option>
+                  <option value="2">2 guests</option>
+                  <option value="3">3 guests</option>
+                  <option value="4">4 guests</option>
+                </select>
+              </div>
+            </div>
+
+            <p id="widget-note" class="form-alert form-alert--info" role="status" aria-live="polite" style="margin-top:var(--space-4)">Select dates to check.</p>
+
+            <div class="summary" style="margin-top:var(--space-4)">
+              <div class="summary__row"><span id="widget-nights">—</span></div>
+              <div class="summary__row"><span>Subtotal</span><span id="widget-subtotal">—</span></div>
+              <div class="summary__row"><span>Taxes (10%)</span><span id="widget-tax">—</span></div>
+              <div class="summary__row summary__row--total"><span>Total</span><span id="widget-total">—</span></div>
+            </div>
+
+            <a class="btn btn--primary btn--block" id="widget-book" href="book.html" aria-disabled="true" style="margin-top:var(--space-4)">Book this room</a>
+            <p class="summary__note" style="text-align:center">You won't be charged yet. Pay at the hotel.</p>
+          </div>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="related-title">
+        <div class="section-head" style="margin-bottom:var(--space-6)">
+          <span class="eyebrow">You may also like</span>
+          <h2 id="related-title">Similar rooms</h2>
+        </div>
+        <div class="grid grid-3" id="related-rooms"></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
